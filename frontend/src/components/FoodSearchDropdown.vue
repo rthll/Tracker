@@ -1,22 +1,33 @@
 <template>
   <div class="food-search-wrapper" ref="wrapperRef">
-    <div class="food-search-row">
-      <input
-        ref="referenceRef"
-        type="text"
-        :id="inputId"
-        class="form-control"
-        autocomplete="off"
-        :placeholder="placeholder || 'Digite para buscar um alimento'"
-        :value="foodSearch.termo.value"
-        @input="e => foodSearch.buscar(e.target.value)"
-        @focus="foodSearch.buscar(foodSearch.termo.value, true)"
-        @keydown="onKeydown"
-      >
+    <div class="food-search-row" :class="{ 'has-slot': Boolean($slots['after-input']) }">
+      <div class="food-search-input-box">
+        <input
+          ref="referenceRef"
+          type="text"
+          :id="inputId"
+          class="form-control"
+          :class="{ 'has-clear': Boolean(foodSearch.termo.value) }"
+          autocomplete="off"
+          enterkeyhint="search"
+          :placeholder="placeholder || 'Digite para buscar um alimento'"
+          :value="foodSearch.termo.value"
+          @input="e => foodSearch.buscar(e.target.value)"
+          @focus="foodSearch.buscar(foodSearch.termo.value, true)"
+          @keydown="onKeydown"
+        >
+        <button
+          v-if="foodSearch.termo.value"
+          type="button"
+          class="food-search-clear"
+          aria-label="Limpar busca"
+          @click="limparBusca"
+        >&times;</button>
+      </div>
       <slot name="after-input" />
     </div>
 
-    <Teleport to="body">
+    <Teleport :to="teleportTarget">
       <div
         v-show="foodSearch.painelAberto.value"
         ref="floatingRef"
@@ -49,7 +60,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, inject, onMounted, onUnmounted } from 'vue'
 import { useFloating, offset, flip, size, autoUpdate } from '@floating-ui/vue'
 import { animate } from 'motion'
 
@@ -61,12 +72,16 @@ const props = defineProps({
 
 const emit = defineEmits(['selecionar'])
 
+const dialogTarget = inject('overlayTeleportTarget', null)
+const teleportTarget = computed(() => dialogTarget?.value || 'body')
+
 const wrapperRef   = ref(null)
 const referenceRef = ref(null)
 const floatingRef  = ref(null)
 
 const { floatingStyles } = useFloating(referenceRef, floatingRef, {
   placement: 'bottom-start',
+  strategy: computed(() => (dialogTarget?.value ? 'fixed' : 'absolute')),
   whileElementsMounted: autoUpdate,
   transform: false, // use top/left instead of CSS transform — avoids conflict with Motion y animation
   middleware: [
@@ -85,8 +100,24 @@ watch(() => props.foodSearch.painelAberto.value, async (aberto) => {
   await nextTick() // wait for v-show to remove display:none before animating
   const el = floatingRef.value
   if (!el) return
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    el.style.opacity = '1'
+    el.style.transform = ''
+    return
+  }
   animate(el, { opacity: [0, 1], y: [-6, 0] }, { duration: 0.18 })
 })
+
+function limparBusca() {
+  props.foodSearch.limpar()
+  referenceRef.value?.focus()
+}
+
+function focusInput() {
+  referenceRef.value?.focus()
+}
+
+defineExpose({ focusInput })
 
 // Fechar ao clicar fora — mousedown (não click) para rodar antes de handlers
 // de click externos que reabrem o painel (ex.: chips de categoria).

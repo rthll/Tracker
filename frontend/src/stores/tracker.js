@@ -394,12 +394,24 @@ export const useTrackerStore = defineStore('tracker', () => {
 
   function removerItem(data, refeicaoId, index) {
     const ref = refeicoesPorData.value[data]
-    if (!ref) return
+    if (!ref) return null
     const id  = normalizarRefeicaoId(refeicaoId)
     const arr = ref[id]
-    if (!Array.isArray(arr) || index < 0 || index >= arr.length) return
-    arr.splice(index, 1)
+    if (!Array.isArray(arr) || index < 0 || index >= arr.length) return null
+    const [removido] = arr.splice(index, 1)
     salvar({ tipo: 'day', data, refeicoesDoDia: ref })
+    return removido ? { ...removido } : null
+  }
+
+  function inserirItemNoIndice(data, refeicaoId, index, item) {
+    if (!isDataISOValida(data) || !item) return false
+    const ref = garantirRefeicoesDoDia(data)
+    const id  = normalizarRefeicaoId(refeicaoId)
+    if (!Array.isArray(ref[id])) ref[id] = []
+    const pos = Math.max(0, Math.min(index, ref[id].length))
+    ref[id].splice(pos, 0, normalizarItemRefeicao(item))
+    salvar({ tipo: 'day', data, refeicoesDoDia: ref })
+    return true
   }
 
   function moverItem(data, origemId, index, destinoId) {
@@ -731,7 +743,7 @@ export const useTrackerStore = defineStore('tracker', () => {
     // Food (via food store)
     adicionarAlimento, atualizarAlimento, removerAlimento, alternarFavorito, registrarHistoricoAlimento, criarItemRefeicao,
     // Meal CRUD
-    adicionarRefeicao, removerItem, moverItem, atualizarItemRefeicao, repetirRefeicao,
+    adicionarRefeicao, removerItem, inserirItemNoIndice, moverItem, atualizarItemRefeicao, repetirRefeicao,
     // Meal type
     adicionarTipoRefeicao, removerTipoRefeicao, reordenarTiposRefeicao,
     // Templates

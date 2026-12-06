@@ -7,7 +7,7 @@
     <p>Defina os objetivos diários usados nos gráficos e barras de progresso.</p>
   </div>
 
-  <section class="goals-panel" aria-label="Metas diarias">
+  <section class="goals-panel" aria-label="Metas diárias">
     <div class="panel-heading goals-heading">
       <div>
         <span class="panel-kicker">Configuração</span>
@@ -18,21 +18,36 @@
 
     <div class="goals-form">
       <div class="field-group">
-        <label class="form-label">Carboidratos (g)</label>
-        <input type="number" v-model.number="form.carboidratos" class="form-control" placeholder="0" min="0" step="0.01" inputmode="decimal">
+        <label for="metaCarbs" class="form-label">Carboidratos (g)</label>
+        <input id="metaCarbs" type="number" v-model="form.carboidratos" class="form-control" placeholder="Ex.: 220" min="0" step="0.01" inputmode="decimal">
       </div>
       <div class="field-group">
-        <label class="form-label">Proteínas (g)</label>
-        <input type="number" v-model.number="form.proteinas" class="form-control" placeholder="0" min="0" step="0.01" inputmode="decimal">
+        <label for="metaProt" class="form-label">Proteínas (g)</label>
+        <input id="metaProt" type="number" v-model="form.proteinas" class="form-control" placeholder="Ex.: 150" min="0" step="0.01" inputmode="decimal">
       </div>
       <div class="field-group">
-        <label class="form-label">Gorduras (g)</label>
-        <input type="number" v-model.number="form.gorduras" class="form-control" placeholder="0" min="0" step="0.01" inputmode="decimal">
+        <label for="metaGord" class="form-label">Gorduras (g)</label>
+        <input id="metaGord" type="number" v-model="form.gorduras" class="form-control" placeholder="Ex.: 65" min="0" step="0.01" inputmode="decimal">
       </div>
       <div class="field-group">
-        <label class="form-label">Calorias (kcal)</label>
-        <input type="number" v-model.number="form.calorias" class="form-control" placeholder="0" min="0" step="0.01" inputmode="decimal">
+        <label for="metaKcal" class="form-label">Calorias (kcal)</label>
+        <input id="metaKcal" type="number" v-model="form.calorias" class="form-control" placeholder="Ex.: 2065" min="0" step="0.01" inputmode="decimal">
       </div>
+    </div>
+
+    <div v-if="somaMacrosKcal > 0" class="goals-sync-bar" aria-live="polite">
+      <span>
+        Soma dos macros (4·C + 4·P + 9·G): <strong>{{ somaMacrosKcal }} kcal</strong>
+        <template v-if="diferencaKcal !== 0 && caloriasFormNum > 0">
+          ({{ diferencaKcal > 0 ? `+${diferencaKcal}` : diferencaKcal }} kcal em relação à meta calórica)
+        </template>
+      </span>
+      <button
+        v-if="diferencaKcal !== 0"
+        type="button"
+        class="btn-inline-link"
+        @click="form.calorias = String(somaMacrosKcal)"
+      >Sincronizar kcal</button>
     </div>
 
     <div class="goal-progress-grid">
@@ -60,11 +75,43 @@ import AppMacroBar from '../components/AppMacroBar.vue'
 const trackerStore = useTrackerStore()
 const uiStore      = useUIStore()
 
-const form = ref({ carboidratos: 0, proteinas: 0, gorduras: 0, calorias: 0 })
+const form = ref({ carboidratos: '', proteinas: '', gorduras: '', calorias: '' })
 
-watch(() => trackerStore.metasDiarias, (m) => { form.value = { ...m } }, { immediate: true })
+function toField(v) {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? String(n) : ''
+}
+
+function parseCampo(v) {
+  if (v === '' || v === null || v === undefined) return 0
+  return Number(String(v).replace(',', '.'))
+}
+
+watch(() => trackerStore.metasDiarias, (m) => {
+  form.value = {
+    carboidratos: toField(m.carboidratos),
+    proteinas:    toField(m.proteinas),
+    gorduras:     toField(m.gorduras),
+    calorias:     toField(m.calorias),
+  }
+}, { immediate: true })
 
 const metas = computed(() => trackerStore.metasDiarias)
+
+const somaMacrosKcal = computed(() => {
+  const c = parseCampo(form.value.carboidratos)
+  const p = parseCampo(form.value.proteinas)
+  const g = parseCampo(form.value.gorduras)
+  if (![c, p, g].every(n => Number.isFinite(n) && n >= 0)) return 0
+  return Math.round(c * 4 + p * 4 + g * 9)
+})
+
+const caloriasFormNum = computed(() => {
+  const n = parseCampo(form.value.calorias)
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0
+})
+
+const diferencaKcal = computed(() => somaMacrosKcal.value - caloriasFormNum.value)
 
 const totais = computed(() =>
   trackerStore.getItensDoDia(trackerStore.dataAtual).reduce((acc, item) => {
@@ -99,12 +146,17 @@ function detalhe(consumido, meta, unidade) {
 }
 
 function salvar() {
-  const metas = { ...form.value }
-  if (Object.values(metas).some(v => isNaN(v) || v < 0)) {
+  const novas = {
+    carboidratos: parseCampo(form.value.carboidratos),
+    proteinas:    parseCampo(form.value.proteinas),
+    gorduras:     parseCampo(form.value.gorduras),
+    calorias:     parseCampo(form.value.calorias),
+  }
+  if (Object.values(novas).some(v => !Number.isFinite(v) || v < 0)) {
     uiStore.mostrarToast('Informe metas maiores ou iguais a zero.', 'error')
     return
   }
-  trackerStore.atualizarMetasDiarias(metas)
+  trackerStore.atualizarMetasDiarias(novas)
   uiStore.mostrarToast('Metas salvas com sucesso.', 'success')
 }
 </script>

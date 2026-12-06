@@ -1,6 +1,7 @@
 <template>
   <div class="app-select" :class="{ 'is-open': open, 'is-disabled': disabled }" ref="containerRef">
     <button
+      :id="triggerId || undefined"
       ref="triggerRef"
       type="button"
       class="app-select-trigger"
@@ -9,14 +10,15 @@
       @keydown="onKeydown"
       :aria-expanded="open"
       :aria-haspopup="'listbox'"
+      :aria-label="ariaLabel || undefined"
     >
       <span class="app-select-value">{{ selectedLabel || placeholder }}</span>
-      <svg class="app-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="app-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="6 9 12 15 18 9"/>
       </svg>
     </button>
 
-    <Teleport to="body">
+    <Teleport :to="teleportTarget">
       <div
         v-show="open"
         ref="dropdownRef"
@@ -40,16 +42,22 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, inject, onMounted, onUnmounted } from 'vue'
 import { useFloating, offset, flip, size, autoUpdate } from '@floating-ui/vue'
 import { animate } from 'motion'
 
 const props = defineProps({
-  modelValue: String,
-  options:    { type: Array,   default: () => [] },
-  disabled:   { type: Boolean, default: false },
-  placeholder:{ type: String,  default: 'Selecione...' },
+  modelValue:  String,
+  options:     { type: Array,   default: () => [] },
+  disabled:    { type: Boolean, default: false },
+  placeholder: { type: String,  default: 'Selecione...' },
+  triggerId:   { type: String,  default: '' },
+  ariaLabel:   { type: String,  default: '' },
 })
+
+const dialogTarget = inject('overlayTeleportTarget', null)
+const teleportTarget = computed(() => dialogTarget?.value || 'body')
+const useFixedStrategy = computed(() => Boolean(dialogTarget?.value))
 
 const emit = defineEmits(['update:modelValue'])
 
@@ -61,6 +69,7 @@ const dropdownRef  = ref(null)
 
 const { floatingStyles, update } = useFloating(triggerRef, dropdownRef, {
   placement: 'bottom-start',
+  strategy: computed(() => (useFixedStrategy.value ? 'fixed' : 'absolute')),
   transform: false, // use top/left instead of CSS transform — avoids conflict with Motion y animation
   middleware: [
     offset(4),
@@ -103,6 +112,11 @@ async function runOpenAnimation() {
   cleanupAutoUpdate = autoUpdate(refEl, el, update)
   const idx = props.options.findIndex(o => o.value === props.modelValue)
   focusedIndex.value = idx >= 0 ? idx : 0
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    el.style.opacity = '1'
+    el.style.transform = ''
+    return
+  }
   activeAnim = animate(el, { opacity: [0, 1], y: [-6, 0] }, { duration: 0.18 })
 }
 
@@ -132,7 +146,11 @@ function closeDropdown() {
   isClosing = true
   activeAnim?.cancel()
   const el = dropdownRef.value
-  if (!el) { isClosing = false; open.value = false; return }
+  if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    isClosing = false
+    open.value = false
+    return
+  }
   activeAnim = animate(el, { opacity: [1, 0], y: [0, -4] }, { duration: 0.12 })
   activeAnim.then(() => {
     if (seq === animSeq) {

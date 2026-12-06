@@ -4,11 +4,11 @@
       <span class="panel-kicker">Relatórios</span>
       <h2>Exportação</h2>
     </div>
-    <div class="report-export-actions">
-      <button class="btn btn-primary btn-compact" @click="exportarPdf" type="button" :disabled="!relatorio">Exportar PDF</button>
-      <button class="btn btn-outline-secondary btn-compact" @click="exportarCsv" type="button" :disabled="!relatorio">Exportar CSV</button>
-      <button class="btn btn-accent btn-compact" @click="exportarExcel" type="button" :disabled="!relatorio || exportandoExcel">
-        {{ exportandoExcel ? 'Gerando…' : 'Exportar Excel' }}
+    <div v-if="relatorio" class="report-export-actions">
+      <button class="btn btn-primary btn-compact" @click="exportarPdf" type="button">PDF</button>
+      <button class="btn btn-outline-secondary btn-compact" @click="exportarCsv" type="button">CSV</button>
+      <button class="btn btn-accent btn-compact" @click="exportarExcel" type="button" :disabled="exportandoExcel">
+        {{ exportandoExcel ? 'Gerando…' : 'Excel' }}
       </button>
     </div>
   </div>
@@ -24,20 +24,22 @@
       </div>
       <div class="report-controls-grid">
         <div class="field-group">
-          <label for="relatorioPeriodo" class="form-label">Tipo de relatório</label>
-          <AppSelect
-            v-model="periodo"
-            :options="[
-              { value: '1', label: '1 dia' },
-              { value: '7', label: '7 dias' },
-              { value: '30', label: '30 dias' },
-              { value: 'custom', label: 'Dias específicos' },
-            ]"
-          />
+          <span class="form-label" id="relatorioPeriodoLabel">Tipo de relatório</span>
+          <div class="period-chips" role="group" aria-labelledby="relatorioPeriodoLabel">
+            <button
+              v-for="opt in opcoesPeriodo"
+              :key="opt.value"
+              type="button"
+              class="period-chip"
+              :class="{ 'is-active': periodo === opt.value }"
+              :aria-pressed="periodo === opt.value"
+              @click="selecionarPeriodo(opt.value)"
+            >{{ opt.label }}</button>
+          </div>
         </div>
         <div class="field-group" v-if="periodo !== 'custom'">
           <label for="relatorioDataBase" class="form-label">Data final</label>
-          <input type="date" id="relatorioDataBase" v-model="dataBase" class="form-control">
+          <input type="date" id="relatorioDataBase" v-model="dataBase" class="form-control" @change="gerarRelatorio">
         </div>
         <div class="report-custom-fields" v-if="periodo === 'custom'">
           <div class="field-group">
@@ -48,23 +50,22 @@
             </div>
           </div>
           <div class="selected-date-list">
-            <span v-if="!datasPontuais.length" style="font-size:0.85rem;color:var(--text-secondary)">Nenhuma data selecionada.</span>
+            <span v-if="!datasPontuais.length" class="chip-empty">Nenhuma data selecionada.</span>
             <span
               v-for="d in datasPontuais"
               :key="d"
               class="date-chip"
-            >{{ d }} <button type="button" style="background:none;border:none;cursor:pointer;padding:0 0.2rem;" @click="removerDataPontual(d)">&times;</button></span>
+            >{{ formatarDataBR(d) }} <button type="button" class="date-chip-remove" :aria-label="`Remover data ${formatarDataBR(d)}`" @click="removerDataPontual(d)">&times;</button></span>
           </div>
         </div>
-        <button class="btn btn-accent w-100" type="button" @click="gerarRelatorio">Gerar relatório</button>
+        <button class="btn btn-accent w-100" type="button" @click="gerarRelatorio">Atualizar relatório</button>
       </div>
     </article>
 
     <!-- Report preview -->
     <article class="panel report-print-area" id="relatorioPreview" aria-live="polite">
-      <!-- Empty state -->
       <div v-if="!relatorio" class="report-empty">
-        <p>Configure o período e clique em "Gerar relatório" para visualizar.</p>
+        <p>Configure o período e toque em "Atualizar relatório" para visualizar.</p>
       </div>
 
       <div v-else class="report-document">
@@ -75,6 +76,41 @@
             <p>{{ periodoHeaderTexto }} — {{ relatorio.totalDias }} {{ relatorio.totalDias === 1 ? 'dia' : 'dias' }}</p>
           </div>
           <p class="report-generated">Gerado em {{ new Date(relatorio.geradoEm).toLocaleString('pt-BR') }}</p>
+        </div>
+
+        <!-- Evolução diária de calorias (gráfico de barras simples) -->
+        <div v-if="relatorio.dias.length > 1 && maxCaloriasGrafico > 0" class="report-section">
+          <h3 class="report-section-heading">Calorias por dia</h3>
+          <div class="report-bars-chart" role="img" :aria-label="`Evolução diária de calorias em ${relatorio.totalDias} dias`">
+            <div class="report-bars-plot">
+              <div
+                v-if="relatorio.metas.calorias > 0"
+                class="report-bars-goal-line"
+                :style="{ bottom: `${Math.min((relatorio.metas.calorias / maxCaloriasGrafico) * 100, 100)}%` }"
+              >
+                <span>Meta {{ fmt(relatorio.metas.calorias) }}</span>
+              </div>
+              <div class="report-bars-track">
+                <div
+                  v-for="dia in relatorio.dias"
+                  :key="dia.data"
+                  class="report-bar-fill-wrap"
+                  :title="`${formatarDataBR(dia.data)}: ${fmt(dia.totais.calorias)} kcal`"
+                >
+                  <div
+                    class="report-bar-fill"
+                    :class="classeBarraDia(dia.totais.calorias)"
+                    :style="{ height: `${dia.totais.calorias > 0 ? Math.max((dia.totais.calorias / maxCaloriasGrafico) * 100, 4) : 0}%` }"
+                  ></div>
+                </div>
+              </div>
+            </div>
+            <div class="report-bars-labels" aria-hidden="true">
+              <div v-for="dia in relatorio.dias" :key="dia.data" class="report-bar-label-cell">
+                <span class="report-bar-label" v-if="mostrarLabelBarra(dia.data)">{{ dia.data.slice(8, 10) }}/{{ dia.data.slice(5, 7) }}</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Consistency metrics -->
@@ -115,12 +151,12 @@
           <div class="report-extremes" v-if="relatorio.diaMaiorCalorias || relatorio.diaMenorCalorias">
             <div v-if="relatorio.diaMaiorCalorias">
               <span>Maior consumo: </span>
-              <strong>{{ relatorio.diaMaiorCalorias.data }}</strong>
+              <strong>{{ formatarDataBR(relatorio.diaMaiorCalorias.data) }}</strong>
               — {{ fmt(relatorio.diaMaiorCalorias.totais.calorias) }} kcal
             </div>
             <div v-if="relatorio.diaMenorCalorias && relatorio.diaMenorCalorias.data !== relatorio.diaMaiorCalorias?.data">
               <span>Menor consumo: </span>
-              <strong>{{ relatorio.diaMenorCalorias.data }}</strong>
+              <strong>{{ formatarDataBR(relatorio.diaMenorCalorias.data) }}</strong>
               — {{ fmt(relatorio.diaMenorCalorias.totais.calorias) }} kcal
             </div>
           </div>
@@ -130,48 +166,35 @@
         <div class="report-section">
           <h3 class="report-section-heading">Macronutrientes</h3>
 
-          <!-- Distribution bar -->
-          <div class="report-macro-stack" v-if="relatorio.distribuicaoMacros">
-            <span
-              class="report-macro-segment macro-carbs"
-              :style="{ width: relatorio.distribuicaoMacros.carboidratos + '%' }"
-              :title="`Carboidratos: ${fmt(relatorio.distribuicaoMacros.carboidratos)}%`"
-            ></span>
-            <span
-              class="report-macro-segment macro-protein"
-              :style="{ width: relatorio.distribuicaoMacros.proteinas + '%' }"
-              :title="`Proteínas: ${fmt(relatorio.distribuicaoMacros.proteinas)}%`"
-            ></span>
-            <span
-              class="report-macro-segment macro-fat"
-              :style="{ width: relatorio.distribuicaoMacros.gorduras + '%' }"
-              :title="`Gorduras: ${fmt(relatorio.distribuicaoMacros.gorduras)}%`"
-            ></span>
+          <div class="report-macro-stack" v-if="relatorio.distribuicaoMacros" aria-hidden="true">
+            <span class="report-macro-segment macro-carbs" :style="{ width: relatorio.distribuicaoMacros.carboidratos + '%' }" :title="`Carboidratos: ${fmt(relatorio.distribuicaoMacros.carboidratos)}%`"></span>
+            <span class="report-macro-segment macro-protein" :style="{ width: relatorio.distribuicaoMacros.proteinas + '%' }" :title="`Proteínas: ${fmt(relatorio.distribuicaoMacros.proteinas)}%`"></span>
+            <span class="report-macro-segment macro-fat" :style="{ width: relatorio.distribuicaoMacros.gorduras + '%' }" :title="`Gorduras: ${fmt(relatorio.distribuicaoMacros.gorduras)}%`"></span>
           </div>
 
-          <!-- Macros table -->
-          <div class="report-table-wrapper">
-            <table class="report-table table">
+          <div class="report-table-wrapper report-table-container" tabindex="0" role="region" aria-label="Tabela de macronutrientes">
+            <table class="report-table table report-table--stackable">
+              <caption class="visually-hidden">Resumo de macronutrientes no período</caption>
               <thead>
                 <tr>
-                  <th>Macro</th>
-                  <th>Total</th>
-                  <th>Média/dia</th>
-                  <th>Meta/dia</th>
-                  <th>Diferença/dia</th>
-                  <th>Aderência</th>
-                  <th>Dias na meta</th>
+                  <th scope="col">Macro</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Média/dia</th>
+                  <th scope="col">Meta/dia</th>
+                  <th scope="col">Diferença/dia</th>
+                  <th scope="col">Aderência</th>
+                  <th scope="col">Dias na meta</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="m in relatorio.metricasMacros" :key="m.chave">
-                  <td>{{ m.nome }}</td>
-                  <td>{{ fmt(m.consumidoTotal) }} {{ m.unidade }}</td>
-                  <td>{{ fmtD(m.mediaConsumida) }} {{ m.unidade }}</td>
-                  <td>{{ m.metaDiaria > 0 ? fmt(m.metaDiaria) + ' ' + m.unidade : '—' }}</td>
-                  <td>{{ m.metaDiaria > 0 ? (m.diferencaMedia >= 0 ? '+' : '') + fmtD(m.diferencaMedia) + ' ' + m.unidade : '—' }}</td>
-                  <td>{{ m.metaDiaria > 0 ? fmt(m.percentualMeta) + '%' : '—' }}</td>
-                  <td>{{ m.metaDiaria > 0 ? m.diasDentroMeta + ' de ' + relatorio.totalDias : '—' }}</td>
+                  <th scope="row">{{ m.nome }}</th>
+                  <td data-label="Total">{{ fmt(m.consumidoTotal) }} {{ m.unidade }}</td>
+                  <td data-label="Média/dia">{{ fmtD(m.mediaConsumida) }} {{ m.unidade }}</td>
+                  <td data-label="Meta/dia">{{ m.metaDiaria > 0 ? fmt(m.metaDiaria) + ' ' + m.unidade : '—' }}</td>
+                  <td data-label="Diferença/dia">{{ m.metaDiaria > 0 ? (m.diferencaMedia >= 0 ? '+' : '') + fmtD(m.diferencaMedia) + ' ' + m.unidade : '—' }}</td>
+                  <td data-label="Aderência">{{ m.metaDiaria > 0 ? fmt(m.percentualMeta) + '%' : '—' }}</td>
+                  <td data-label="Dias na meta">{{ m.metaDiaria > 0 ? m.diasDentroMeta + ' de ' + relatorio.totalDias : '—' }}</td>
                 </tr>
               </tbody>
             </table>
@@ -181,28 +204,29 @@
         <!-- Meals section -->
         <div class="report-section">
           <h3 class="report-section-heading">Refeições</h3>
-          <div class="report-table-wrapper">
-            <table class="report-table table">
+          <div class="report-table-wrapper report-table-container" tabindex="0" role="region" aria-label="Tabela de resumo por refeição">
+            <table class="report-table table report-table--stackable">
+              <caption class="visually-hidden">Totais por tipo de refeição</caption>
               <thead>
                 <tr>
-                  <th>Refeição</th>
-                  <th>Dias com registro</th>
-                  <th>Itens</th>
-                  <th>Calorias</th>
-                  <th>Carbs</th>
-                  <th>Proteínas</th>
-                  <th>Gorduras</th>
+                  <th scope="col">Refeição</th>
+                  <th scope="col">Dias com registro</th>
+                  <th scope="col">Itens</th>
+                  <th scope="col">Calorias</th>
+                  <th scope="col">Carbs</th>
+                  <th scope="col">Proteínas</th>
+                  <th scope="col">Gorduras</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="r in relatorio.refeicoesResumo" :key="r.id">
-                  <td>{{ r.nome }}</td>
-                  <td>{{ r.diasComRegistro }}</td>
-                  <td>{{ r.totalItens }}</td>
-                  <td>{{ fmt(r.totais.calorias) }} kcal</td>
-                  <td>{{ fmt(r.totais.carboidratos) }}g</td>
-                  <td>{{ fmt(r.totais.proteinas) }}g</td>
-                  <td>{{ fmt(r.totais.gorduras) }}g</td>
+                  <th scope="row">{{ r.nome }}</th>
+                  <td data-label="Dias">{{ r.diasComRegistro }}</td>
+                  <td data-label="Itens">{{ r.totalItens }}</td>
+                  <td data-label="Calorias">{{ fmt(r.totais.calorias) }} kcal</td>
+                  <td data-label="Carbs">{{ fmt(r.totais.carboidratos) }}g</td>
+                  <td data-label="Proteínas">{{ fmt(r.totais.proteinas) }}g</td>
+                  <td data-label="Gorduras">{{ fmt(r.totais.gorduras) }}g</td>
                 </tr>
               </tbody>
             </table>
@@ -215,26 +239,34 @@
           <div class="report-day-list">
             <div v-for="dia in relatorio.dias" :key="dia.data" class="report-day-card">
               <div class="report-day-header">
-                <strong>{{ dia.data }}</strong>
+                <strong>{{ formatarDataBR(dia.data) }}</strong>
                 <span>{{ fmt(dia.totais.calorias) }} kcal · C {{ fmt(dia.totais.carboidratos) }}g · P {{ fmt(dia.totais.proteinas) }}g · G {{ fmt(dia.totais.gorduras) }}g</span>
               </div>
               <div v-if="dia.totalItens === 0" class="report-empty-day">Sem registros neste dia.</div>
               <div v-else class="report-meal-detail">
                 <div v-for="ref in dia.refeicoes.filter(r => r.totalItens > 0)" :key="ref.id">
-                  <strong style="font-size:0.85rem;">{{ ref.nome }}</strong>
-                  <div class="report-table-wrapper">
-                    <table class="report-table table" style="font-size:0.8rem;">
+                  <strong class="report-meal-subtitle">{{ ref.nome }}</strong>
+                  <div class="report-table-wrapper report-table-container" tabindex="0" role="region" :aria-label="`Itens de ${ref.nome} em ${formatarDataBR(dia.data)}`">
+                    <table class="report-table report-table--compact table report-table--stackable">
+                      <caption class="visually-hidden">Alimentos consumidos em {{ ref.nome }}</caption>
                       <thead>
-                        <tr><th>Alimento</th><th>Qtd (g)</th><th>Carbs</th><th>Prot</th><th>Gord</th><th>kcal</th></tr>
+                        <tr>
+                          <th scope="col">Alimento</th>
+                          <th scope="col">Qtd (g)</th>
+                          <th scope="col">Carbs</th>
+                          <th scope="col">Prot</th>
+                          <th scope="col">Gord</th>
+                          <th scope="col">kcal</th>
+                        </tr>
                       </thead>
                       <tbody>
-                        <tr v-for="(item, i) in ref.itens" :key="i">
-                          <td>{{ item.nome }}</td>
-                          <td>{{ fmt(item.quantidade) }}</td>
-                          <td>{{ fmt(item.carboidratos) }}g</td>
-                          <td>{{ fmt(item.proteinas) }}g</td>
-                          <td>{{ fmt(item.gorduras) }}g</td>
-                          <td>{{ fmt(item.calorias) }}</td>
+                        <tr v-for="(item, i) in ref.itens" :key="item.id || i">
+                          <th scope="row">{{ item.nome }}</th>
+                          <td data-label="Qtd">{{ fmt(item.quantidade) }}g</td>
+                          <td data-label="Carbs">{{ fmt(item.carboidratos) }}g</td>
+                          <td data-label="Prot">{{ fmt(item.proteinas) }}g</td>
+                          <td data-label="Gord">{{ fmt(item.gorduras) }}g</td>
+                          <td data-label="kcal">{{ fmt(item.calorias) }}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -250,33 +282,34 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useTrackerStore } from '../stores/tracker.js'
 import { useUIStore } from '../stores/ui.js'
 import { exportarRelatorioCsv, exportarRelatorioXlsx } from '../composables/useRelatorioExport.js'
-import { dataLocalISO, somarDias } from '../composables/datas.js'
-import AppSelect from '../components/AppSelect.vue'
+import { dataLocalISO, somarDias, formatarDataBR } from '../composables/datas.js'
 
-const trackerStore = useTrackerStore()
-const uiStore      = useUIStore()
+const trackerStore    = useTrackerStore()
+const uiStore         = useUIStore()
 const exportandoExcel = ref(false)
 
-// ── State ─────────────────────────────────────────────────────────────────────
-const periodo           = ref('7')
-const dataBase          = ref(dataLocalISO())
-const datasPontuais     = ref([])
+const opcoesPeriodo = [
+  { value: '1',      label: 'Hoje' },
+  { value: '7',      label: '7 dias' },
+  { value: '30',     label: '30 dias' },
+  { value: 'custom', label: 'Específicos' },
+]
+
+const periodo            = ref('7')
+const dataBase           = ref(dataLocalISO())
+const datasPontuais      = ref([])
 const datasPontuaisInput = ref(dataLocalISO())
-const relatorio         = ref(null)
+const relatorio          = ref(null)
 
 function fmt(v)  { return String(Math.round(Number(v) || 0)) }
 function fmtD(v) { return (Number(v) || 0).toFixed(1) }
 
-// ── Date helpers ──────────────────────────────────────────────────────────────
-
 const datasRelatorio = computed(() => {
-  if (periodo.value === 'custom') {
-    return [...datasPontuais.value]
-  }
+  if (periodo.value === 'custom') return [...datasPontuais.value]
   const dias = Number(periodo.value) || 1
   const datas = []
   const base = dataBase.value || dataLocalISO()
@@ -285,6 +318,42 @@ const datasRelatorio = computed(() => {
   }
   return datas
 })
+
+const periodoHeaderTexto = computed(() => {
+  const datas = relatorio.value?.datas || []
+  if (!datas.length) return ''
+  const ini = formatarDataBR(datas[0])
+  const fim = formatarDataBR(datas[datas.length - 1])
+  return ini === fim ? ini : `${ini} até ${fim}`
+})
+
+const maxCaloriasGrafico = computed(() => {
+  if (!relatorio.value) return 0
+  const maxDia = Math.max(0, ...relatorio.value.dias.map(d => d.totais.calorias || 0))
+  return Math.max(maxDia, relatorio.value.metas.calorias || 0)
+})
+
+function classeBarraDia(kcal) {
+  const meta = relatorio.value?.metas?.calorias || 0
+  if (!meta || kcal <= 0) return ''
+  if (kcal > meta * 1.1) return 'is-over'
+  if (kcal >= meta * 0.9) return 'is-ok'
+  return ''
+}
+
+function mostrarLabelBarra(data) {
+  const total = relatorio.value?.dias?.length || 0
+  if (total <= 10) return true
+  const idx = relatorio.value.dias.findIndex(d => d.data === data)
+  return idx === 0 || idx === total - 1 || idx % 5 === 0
+}
+
+function selecionarPeriodo(valor) {
+  periodo.value = valor
+  if (valor !== 'custom') {
+    gerarRelatorio()
+  }
+}
 
 function adicionarDataPontual() {
   const d = datasPontuaisInput.value
@@ -297,14 +366,6 @@ function removerDataPontual(d) {
   datasPontuais.value = datasPontuais.value.filter(x => x !== d)
 }
 
-const periodoHeaderTexto = computed(() => {
-  const datas = relatorio.value?.datas || []
-  if (!datas.length) return ''
-  const ini = datas[0]
-  const fim = datas[datas.length - 1]
-  return ini === fim ? ini : `${ini} até ${fim}`
-})
-
 function gerarRelatorio() {
   if (!datasRelatorio.value.length) {
     uiStore.mostrarToast('Adicione pelo menos uma data para gerar o relatório.', 'error')
@@ -312,6 +373,10 @@ function gerarRelatorio() {
   }
   relatorio.value = trackerStore.gerarRelatorio(datasRelatorio.value)
 }
+
+onMounted(() => {
+  gerarRelatorio()
+})
 
 function exportarPdf() {
   window.print()

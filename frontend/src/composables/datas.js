@@ -27,3 +27,9 @@ export function somarDias(dataISO, delta) {
   d.setDate(d.getDate() + delta)
   return dataLocalISO(d)
 }
+
+export function formatarDataBR(dataISO) {
+  if (!isDataISOValida(dataISO)) return String(dataISO || '')
+  const [ano, mes, dia] = String(dataISO).split('-')
+  return `${dia}/${mes}/${ano}`
+}

@@ -1,5 +1,5 @@
 <template>
-  <div class="page-heading">
+  <div class="page-heading page-heading--dashboard">
     <div>
       <span class="panel-kicker">Dashboard</span>
       <h2>Uso diário</h2>
@@ -7,114 +7,36 @@
     <p>Resumo do dia e registro rápido de alimento em uma refeição.</p>
   </div>
 
+  <!-- Banner de primeiro acesso quando nenhuma meta foi definida -->
+  <div v-if="semMetasDefinidas" class="onboarding-cta" role="region" aria-label="Configuração inicial">
+    <div class="onboarding-cta-copy">
+      <strong>Configure suas metas em 30 segundos</strong>
+      <span>Calcule sua TMB ou defina objetivos diários para acompanhar o progresso nos anéis.</span>
+    </div>
+    <div class="onboarding-cta-actions">
+      <button type="button" class="btn btn-primary btn-compact" @click="uiStore.navegarPara('calculadora')">Calcular TMB</button>
+      <button type="button" class="btn btn-outline-secondary btn-compact" @click="uiStore.navegarPara('metas')">Definir metas</button>
+    </div>
+  </div>
+
   <section class="daily-layout">
-    <!-- Quick-add panel: fully reactive -->
-    <article class="panel quick-add-panel">
+    <!-- Desktop: formulário de registro inline na coluna esquerda (no mobile abre via bottom sheet pelo FAB +) -->
+    <article v-if="isDesktop" class="panel quick-add-panel">
       <div class="panel-heading">
         <div>
           <span class="panel-kicker">Registro</span>
           <h2>Adicionar alimento</h2>
         </div>
       </div>
-      <div class="form-grid">
-        <div class="field-group span-12">
-          <label for="buscaAlimento" class="form-label">Buscar alimento</label>
-          <FoodSearchDropdown
-            :food-search="foodSearch"
-            input-id="buscaAlimento"
-            ref="searchWrapperRef"
-            @selecionar="selecionarAlimento"
-          >
-            <template #after-input>
-              <button
-                class="favorite-toggle"
-                id="btnFavoritar"
-                type="button"
-                aria-label="Favoritar alimento selecionado"
-                title="Favoritar alimento"
-                :class="{ 'is-favorito': isFavorito }"
-                @click="alternarFavorito"
-              >{{ isFavorito ? '&#9733;' : '&#9734;' }}</button>
-            </template>
-          </FoodSearchDropdown>
-          <div class="food-category-shortcuts">
-            <button
-              v-for="cat in foodSearch.categorias"
-              :key="cat.id"
-              type="button"
-              class="food-category-chip"
-              @click="foodSearch.buscarPorCategoria(cat.id)"
-            >{{ cat.label }}</button>
-          </div>
-          <p class="field-hint" id="detalheAlimentoSelecionado">
-            {{ foodSearch.alimentoSelecionado.value
-              ? `${foodSearch.alimentoSelecionado.value.nome} — C ${fmt(foodSearch.alimentoSelecionado.value.carboidratos)}g | P ${fmt(foodSearch.alimentoSelecionado.value.proteinas)}g | G ${fmt(foodSearch.alimentoSelecionado.value.gorduras)}g | ${fmt(foodSearch.alimentoSelecionado.value.calorias)} kcal/100g`
-              : 'Selecione um alimento cadastrado para adicionar à refeição.' }}
-          </p>
-        </div>
-        <div class="field-group span-12 span-md-6">
-          <label for="tipoRefeicao" class="form-label">Refeição</label>
-          <AppSelect
-            v-model="refeicaoSelecionada"
-            :options="tiposRefeicao.map(t => ({ value: t.id, label: t.nome }))"
-          />
-        </div>
-        <div class="field-group span-12 span-md-6">
-          <label for="quantidade" class="form-label">Quantidade (g)</label>
-          <input
-            type="number"
-            id="quantidade"
-            ref="qtdRef"
-            v-model.number="quantidade"
-            class="form-control"
-            placeholder="Ex.: 150"
-            min="0.01"
-            step="0.01"
-            inputmode="decimal"
-          >
-        </div>
-        <div class="field-group span-12 align-end">
-          <button class="btn btn-accent w-100" id="btnAdicionar" type="button" @click="adicionarRefeicao">Adicionar à refeição</button>
-        </div>
-        <div class="field-group span-12 shortcuts-grid">
-          <div class="quick-block">
-            <div class="quick-block-heading"><h3>Favoritos</h3></div>
-            <div class="chip-list">
-              <span v-if="!alimentosFavoritos.length" class="chip-empty">Nenhum favorito.</span>
-              <button
-                v-for="alimento in alimentosFavoritos"
-                :key="alimento.id"
-                type="button"
-                class="food-chip"
-                @click="selecionarAlimento(alimento)"
-              >
-                <span class="food-chip-name">{{ alimento.nome }}</span>
-                <span class="food-chip-macros">{{ fmt(alimento.calorias) }} kcal/100g</span>
-              </button>
-            </div>
-          </div>
-          <div class="quick-block">
-            <div class="quick-block-heading"><h3>Recentes</h3></div>
-            <div class="chip-list">
-              <span v-if="!alimentosHistorico.length" class="chip-empty">Nenhum registro recente.</span>
-              <button
-                v-for="alimento in alimentosHistorico"
-                :key="alimento.id"
-                type="button"
-                class="food-chip"
-                @click="selecionarAlimento(alimento)"
-              >
-                <span class="food-chip-name">{{ alimento.nome }}</span>
-                <span class="food-chip-macros">{{ fmt(alimento.calorias) }} kcal/100g</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <QuickAddForm
+        ref="quickAddFormRef"
+        input-id="buscaAlimento"
+        :consume-preselect="true"
+      />
     </article>
 
+    <!-- Anéis de macro e visão do dia (primeiro elemento no mobile!) -->
     <div class="dashboard-stack">
-      <!-- Macro rings: fully reactive -->
       <section class="macro-ring-grid" aria-label="Resumo nutricional do dia">
         <article v-for="m in rings" :key="m.chave" class="macro-ring-card" :class="m.cardClasse">
           <div class="macro-ring-wrap">
@@ -134,8 +56,7 @@
         </article>
       </section>
 
-      <!-- Dashboard panel: fully reactive -->
-      <section class="dashboard-panel" aria-label="Dashboard nutricional do dia">
+      <section class="dashboard-panel" aria-label="Progresso nutricional do dia">
         <div class="panel-heading dashboard-heading">
           <div>
             <span class="panel-kicker">Visão do dia</span>
@@ -192,92 +113,73 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useTrackerStore, calcularAderenciaPercentual } from '../stores/tracker.js'
-import { useFoodStore } from '../stores/food.js'
 import { useUIStore } from '../stores/ui.js'
-import { useFoodSearch } from '../composables/useFoodSearch.js'
-import AppSelect from '../components/AppSelect.vue'
 import AppMacroBar from '../components/AppMacroBar.vue'
-import FoodSearchDropdown from '../components/FoodSearchDropdown.vue'
+import QuickAddForm from '../components/QuickAddForm.vue'
 
 const trackerStore = useTrackerStore()
-const foodStore    = useFoodStore()
 const uiStore      = useUIStore()
-const foodSearch   = useFoodSearch()
 
 const circunf = 175.93
+const quickAddFormRef = ref(null)
 
-// ── Quick-add state ───────────────────────────────────────────────────────────
-const refeicaoSelecionada = ref('')
-const quantidade          = ref(0)
-const searchWrapperRef    = ref(null)
-const qtdRef              = ref(null)
+// Breakpoint desktop (≥768px exibe formulário inline; mobile usa QuickAddSheet pelo FAB +)
+const desktopMedia = typeof window !== 'undefined' && window.matchMedia
+  ? window.matchMedia('(min-width: 768px)')
+  : null
+const isDesktop = ref(desktopMedia ? desktopMedia.matches : true)
 
-// Init and revalidate meal select default when tiposRefeicao changes
-watch(() => trackerStore.tiposRefeicao, (tipos) => {
-  if (!tipos.length) {
-    refeicaoSelecionada.value = ''
-  } else if (!tipos.some(t => t.id === refeicaoSelecionada.value)) {
-    refeicaoSelecionada.value = tipos[0].id
-  }
-}, { immediate: true })
-
-// Watch preselectedFoodId from uiStore (also applied on mount for cross-page navigation)
-async function aplicarPreselecao(id = uiStore.preselectedFoodId) {
-  if (!id) return
-  const alimento = foodStore.getAlimentoPorId(id)
-  if (alimento) {
-    foodSearch.selecionar(alimento)
-    uiStore.preselectedFoodId = null
-    await nextTick()
-    if (qtdRef.value) qtdRef.value.focus()
-  }
+function onMediaChange(e) {
+  isDesktop.value = e.matches
 }
-
-watch(() => uiStore.preselectedFoodId, (id) => {
-  aplicarPreselecao(id)
-})
-
-// Fechar ao clicar fora fica a cargo do próprio FoodSearchDropdown
 
 const ringAnimReady  = ref(false)
 const animatedTotais = ref({ carboidratos: 0, proteinas: 0, gorduras: 0, calorias: 0 })
 
-function focarBuscaSePendente() {
+function atenderFocusBuscaPendente() {
   if (!uiStore.focusBuscaPendente) return
   uiStore.focusBuscaPendente = false
-  nextTick(() => {
-    const campo = document.getElementById('buscaAlimento')
-    if (campo) {
-      campo.focus()
-      campo.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-  })
+  if (isDesktop.value) {
+    quickAddFormRef.value?.focarBusca()
+  } else {
+    uiStore.abrirQuickAdd()
+  }
 }
 
 watch(() => uiStore.focusBuscaPendente, (pendente) => {
-  if (pendente) focarBuscaSePendente()
+  if (pendente) atenderFocusBuscaPendente()
+})
+
+// Se um alimento foi pré-selecionado no mobile, abre o bottom sheet automaticamente
+watch(() => uiStore.preselectedFoodId, (id) => {
+  if (id && !isDesktop.value && !uiStore.quickAddAberto) {
+    uiStore.abrirQuickAdd({ alimentoId: id })
+  }
 })
 
 onMounted(() => {
-  aplicarPreselecao()
-  focarBuscaSePendente()
+  desktopMedia?.addEventListener?.('change', onMediaChange)
+  atenderFocusBuscaPendente()
+  if (uiStore.preselectedFoodId && !isDesktop.value && !uiStore.quickAddAberto) {
+    uiStore.abrirQuickAdd({ alimentoId: uiStore.preselectedFoodId })
+  }
   nextTick(() => {
     animatedTotais.value = { ...totais.value }
     ringAnimReady.value = true
   })
 })
 
-// ── Computeds ─────────────────────────────────────────────────────────────────
-const tiposRefeicao     = computed(() => trackerStore.tiposRefeicao)
-const metasDiarias      = computed(() => trackerStore.metasDiarias)
-const alimentosFavoritos = computed(() => foodStore.alimentosFavoritos)
-const alimentosHistorico = computed(() => foodStore.alimentosHistorico)
+onUnmounted(() => {
+  desktopMedia?.removeEventListener?.('change', onMediaChange)
+})
 
-const isFavorito = computed(() => {
-  const id = foodSearch.alimentoSelecionadoId.value
-  return id ? foodStore.favoritos.includes(id) : false
+const metasDiarias = computed(() => trackerStore.metasDiarias)
+
+const semMetasDefinidas = computed(() => {
+  const m = metasDiarias.value
+  return m.carboidratos <= 0 && m.proteinas <= 0 && m.gorduras <= 0 && m.calorias <= 0
 })
 
 const totais = computed(() =>
@@ -300,10 +202,10 @@ const rings = [
 ]
 
 const chartItems = [
-  { chave: 'carboidratos', nome: 'Carboidratos', unidade: 'g',    barClasse: 'macro-carbs',    color: '#2563eb' },
-  { chave: 'proteinas',    nome: 'Proteínas',    unidade: 'g',    barClasse: 'macro-protein',  color: 'var(--primary)' },
-  { chave: 'gorduras',     nome: 'Gorduras',     unidade: 'g',    barClasse: 'macro-fat',      color: '#b76617' },
-  { chave: 'calorias',     nome: 'Calorias',     unidade: 'kcal', barClasse: 'macro-calories', color: 'var(--accent)' },
+  { chave: 'carboidratos', nome: 'Carboidratos', unidade: 'g',    color: '#2563eb' },
+  { chave: 'proteinas',    nome: 'Proteínas',    unidade: 'g',    color: 'var(--primary)' },
+  { chave: 'gorduras',     nome: 'Gorduras',     unidade: 'g',    color: '#b76617' },
+  { chave: 'calorias',     nome: 'Calorias',     unidade: 'kcal', color: 'var(--accent)' },
 ]
 
 function fmt(v) { return String(Math.round(Number(v) || 0)) }
@@ -350,39 +252,5 @@ function chartPct(m) {
   const meta = metasDiarias.value[m.chave]
   if (!meta) return 0
   return (totais.value[m.chave] / meta) * 100
-}
-
-// ── Quick-add actions ─────────────────────────────────────────────────────────
-
-function selecionarAlimento(alimento) {
-  foodSearch.selecionar(alimento)
-  nextTick(() => {
-    if (qtdRef.value) qtdRef.value.focus()
-  })
-}
-
-function alternarFavorito() {
-  const id = foodSearch.alimentoSelecionadoId.value
-  if (!id) return
-  trackerStore.alternarFavorito(id)
-}
-
-function adicionarRefeicao() {
-  const alimento = foodSearch.alimentoSelecionado.value
-  if (!alimento) { uiStore.mostrarToast('Selecione um alimento.', 'error'); return }
-  if (!quantidade.value || quantidade.value <= 0) { uiStore.mostrarToast('Informe uma quantidade válida.', 'error'); return }
-  if (!refeicaoSelecionada.value) { uiStore.mostrarToast('Selecione uma refeição.', 'error'); return }
-
-  const item = trackerStore.criarItemRefeicao(alimento, quantidade.value)
-  const salvo = trackerStore.adicionarRefeicao(trackerStore.dataAtual, refeicaoSelecionada.value, item)
-  if (!salvo) {
-    uiStore.mostrarToast('Selecione uma data válida antes de adicionar.', 'error')
-    return
-  }
-  trackerStore.registrarHistoricoAlimento(alimento.id)
-
-  uiStore.mostrarToast(`${alimento.nome} adicionado.`, 'success')
-  foodSearch.limpar()
-  quantidade.value = 0
 }
 </script>

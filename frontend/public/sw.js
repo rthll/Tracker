@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const SHELL_CACHE   = `tracker-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `tracker-runtime-${CACHE_VERSION}`;
 

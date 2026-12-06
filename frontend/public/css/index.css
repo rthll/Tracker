@@ -1,4 +1,6 @@
 :root {
+  color-scheme: light;
+  --control-h: 48px;
   --bg-base: #F9FAFB;
   --bg-secondary: #F3F4F6;
   --surface: #FFFFFF;
@@ -27,6 +29,7 @@
 /* ── Dark mode (class-based — set via JS from system pref or user choice) ─────── */
 
 html.dark {
+  color-scheme: dark;
   --bg-base: #0F172A;
   --bg-secondary: #1E293B;
   --surface: #1E293B;
@@ -131,6 +134,7 @@ html.theme-transitioning *::after {
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   font-family: "Manrope", sans-serif;
   color: var(--text-primary);
   background: var(--bg-base);
@@ -617,8 +621,8 @@ body {
   min-height: 22px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 900;
+  font-size: 0.75rem;
+  font-weight: 800;
   white-space: nowrap;
 }
 
@@ -650,11 +654,19 @@ body {
   font-weight: 800;
 }
 
-.food-category-chip:hover,
-.food-category-chip:focus-visible {
+.food-category-chip:hover {
   border-color: rgba(29, 107, 87, 0.35);
   background: var(--bg-secondary);
-  outline: none;
+}
+
+.food-category-chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  background: var(--bg-secondary);
+}
+
+html.dark .food-category-chip:focus-visible {
+  outline-color: #34d399;
 }
 
 .favorite-toggle {
@@ -1410,11 +1422,11 @@ body {
 }
 
 .date-chip {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
-  padding: 0 34px 0 12px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 6px 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -1423,12 +1435,25 @@ body {
   font-weight: 800;
 }
 
-.date-chip::after {
-  content: "x";
-  position: absolute;
-  right: 12px;
+.date-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
   color: var(--danger);
+  font-size: 1rem;
   font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.date-chip-remove:hover {
+  background: rgba(217, 45, 32, 0.1);
 }
 
 .report-print-area {
@@ -1964,20 +1989,20 @@ body {
 }
 
 .macro-ring-center small {
-  font-size: 0.6rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-secondary);
   line-height: 1;
 }
 
 .macro-ring-label {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 800;
   color: var(--text-primary);
 }
 
 .macro-ring-meta {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -3239,11 +3264,11 @@ details.refeicao-card[open] .refeicao-chevron {
 }
 
 .macro-ring-label {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
 }
 
 .macro-ring-meta {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
 }
 
 /* Refeição: ações abaixo das informações do alimento no mobile */
@@ -3942,32 +3967,86 @@ html.dark .btn-install-pwa:hover {
   position: fixed;
   bottom: 88px;
   right: 24px;
-  z-index: 300;
+  z-index: 700;
+  pointer-events: none;
+  max-width: min(400px, calc(100vw - 32px));
+}
+
+.app-toast-stack {
   display: flex;
   flex-direction: column-reverse;
   gap: 10px;
-  pointer-events: none;
-  max-width: min(380px, calc(100vw - 48px));
 }
 
 .app-toast {
-  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-strong);
-  box-shadow: var(--shadow-soft);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-primary);
-  border-left: 3px solid var(--line);
-  line-height: 1.45;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  line-height: 1.4;
+  pointer-events: auto;
 }
 
-.app-toast.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+.app-toast-msg {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-toast-action {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.app-toast-action:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html.dark .app-toast-action {
+  border-color: #34d399;
+  color: #34d399;
+}
+
+html.dark .app-toast-action:hover {
+  background: #34d399;
+  color: #0F172A;
+}
+
+.app-toast-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-toast-close:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .app-toast-error {
@@ -3979,16 +4058,31 @@ html.dark .btn-install-pwa:hover {
   border-left-color: var(--primary);
 }
 
-.toast-enter-active, .toast-leave-active { transition: all 0.3s ease; }
-.toast-enter-from { opacity: 0; transform: translateY(16px); }
+html.dark .app-toast-success {
+  border-left-color: #34d399;
+}
+
+.toast-enter-active, .toast-leave-active { transition: opacity 0.22s ease, transform 0.22s ease; }
+.toast-enter-from { opacity: 0; transform: translateY(12px); }
 .toast-leave-to { opacity: 0; transform: translateY(-8px); }
 
-@media (max-width: 576px) {
+/* Mobile: toasts no topo para não colidir com bottom nav, FAB ou teclado virtual */
+@media (max-width: 767px) {
   .app-toast-container {
-    bottom: calc(76px + env(safe-area-inset-bottom)); /* mantém acima do bottom nav */
-    right: 16px;
-    left: 16px;
+    top: calc(12px + env(safe-area-inset-top));
+    bottom: auto;
+    right: 12px;
+    left: 12px;
     max-width: none;
+  }
+
+  .app-toast-stack {
+    flex-direction: column;
+  }
+
+  .toast-enter-from {
+    opacity: 0;
+    transform: translateY(-12px);
   }
 }
 
@@ -4030,6 +4124,7 @@ html.dark .btn-install-pwa:hover {
 
   .bottom-nav-item {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4038,9 +4133,9 @@ html.dark .btn-install-pwa:hover {
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    padding: 6px 4px 8px;
+    padding: 6px 2px 8px;
     transition: color 0.15s ease;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -4054,11 +4149,11 @@ html.dark .btn-install-pwa:hover {
   }
 
   .bottom-nav-item span {
-    line-height: 1;
+    line-height: 1.05;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 52px;
+    max-width: 100%;
   }
 
   .bottom-nav-item.is-active {
@@ -4182,18 +4277,25 @@ html.dark .btn-install-pwa:hover {
 .app-select.move-select { min-width: 4.75rem; }
 .app-select-trigger {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  width: 100%; min-width: 0; min-height: 54px; padding: 0.375rem 0.75rem;
+  width: 100%; min-width: 0; min-height: var(--control-h); padding: 0.375rem 0.75rem;
   background: var(--surface); border: 1px solid var(--input-border); border-radius: var(--radius-sm);
   color: var(--text-primary); font-size: 1rem; font-family: inherit; cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   text-align: left; overflow: hidden;
 }
 .app-select.move-select .app-select-trigger {
-  min-height: 0; padding: 0.3rem 0.4rem; font-size: 0.9rem;
+  min-height: 38px; padding: 0.3rem 0.5rem; font-size: 0.85rem;
 }
-/* Mesma altura dos .form-control no desktop (≥768px: 44px; mobile: 54px) */
+/* Mesma altura unificada entre .form-control, .btn e .app-select-trigger (mobile: 48px; desktop: 44px) */
 @media (min-width: 768px) {
-  .app-select-trigger { min-height: 44px; }
+  :root { --control-h: 44px; }
+  .form-control,
+  .form-select,
+  .btn:not(.btn-sm):not(.auth-link-action),
+  .favorite-toggle,
+  .app-select-trigger {
+    min-height: var(--control-h);
+  }
 }
 .app-select-value {
   flex: 1; min-width: 0;
@@ -4673,3 +4775,1239 @@ html.dark .chat-message.is-user .chat-bubble .chat-code { background: rgba(255, 
   .chat-panel { display: none !important; }
 }
 .auth-code-leave-to     { opacity: 0; transform: translateY(-6px); max-height: 0; }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   UI/UX Fases 1–3 — Mobile-First, <dialog> nativo, Bottom Sheet, A11y e Fluxos
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Acessibilidade: skip link & visually hidden ─────────────────────────────── */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 900;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-soft);
+}
+
+.skip-link:focus {
+  top: 16px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Skeleton loading (carregamento inicial de sessão) ───────────────────────── */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+
+.skeleton-shell {
+  display: grid;
+  gap: 16px;
+}
+
+.skeleton-bar,
+.skeleton-card,
+.skeleton-panel {
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-bar--title {
+  width: 48%;
+  max-width: 240px;
+  height: 28px;
+}
+
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .skeleton-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.skeleton-card {
+  height: 128px;
+}
+
+.skeleton-panel {
+  height: 220px;
+}
+
+/* ── Onboarding CTA (primeiro acesso sem metas) ──────────────────────────────── */
+.onboarding-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.onboarding-cta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.onboarding-cta-copy strong {
+  color: var(--text-primary);
+  font-size: 0.94rem;
+}
+
+.onboarding-cta-copy span {
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.onboarding-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.onboarding-cta-actions .btn-compact {
+  flex: 1 1 120px;
+  width: auto;
+  min-height: 40px;
+}
+
+@media (min-width: 768px) {
+  .onboarding-cta {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .onboarding-cta-actions {
+    flex-shrink: 0;
+  }
+  .onboarding-cta-actions .btn-compact {
+    flex: 0 0 auto;
+  }
+}
+
+html.dark .onboarding-cta {
+  border-left-color: #34d399;
+}
+
+/* ── FoodSearchDropdown: largura cheia sem slot + botão limpar ───────────────── */
+.food-search-row:not(.has-slot) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.food-search-input-box {
+  position: relative;
+  min-width: 0;
+}
+
+.food-search-input-box .form-control.has-clear {
+  padding-right: 40px;
+}
+
+.food-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.food-search-clear:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* ── QuickAddForm: porções rápidas, preview e carrossel horizontal mobile ────── */
+.qty-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.qty-chip {
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.qty-chip:hover {
+  border-color: var(--primary);
+}
+
+.qty-chip.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html.dark .qty-chip.is-active {
+  border-color: #34d399;
+  background: #34d399;
+  color: #0F172A;
+}
+
+.quick-add-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+}
+
+.quick-add-preview-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.quick-add-preview-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 767px) {
+  .chip-list--scroll-mobile {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chip-list--scroll-mobile::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip-list--scroll-mobile .food-chip {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 220px;
+    scroll-snap-align: start;
+  }
+
+  .chip-list--scroll-mobile .food-chip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ── Native <dialog> (AppDialog, AccountModal, QuickAddSheet, EditMealDialog) ── */
+.app-dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+  max-width: min(520px, calc(100vw - 24px));
+  width: 100%;
+  max-height: 90vh;
+  max-height: 90dvh;
+  margin: auto;
+  overflow: visible;
+}
+
+/* Escopado em [open] para não quebrar o estado fechado nativo do <dialog> */
+.app-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.app-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.app-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+html.dark dialog.app-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.app-dialog--compact {
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  gap: 16px;
+}
+
+.app-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.app-dialog-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.app-dialog-message {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.app-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.app-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.app-dialog-actions .btn {
+  min-width: 112px;
+}
+
+@media (max-width: 480px) {
+  .app-dialog-actions {
+    flex-direction: column-reverse;
+  }
+  .app-dialog-actions .btn {
+    width: 100%;
+  }
+}
+
+.conta-dialog {
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 24px;
+  gap: 20px;
+  overflow-y: auto;
+}
+
+.conta-session-actions {
+  display: flex;
+}
+
+/* Bottom sheet no mobile / modal centralizado no desktop */
+.quick-add-sheet {
+  max-width: min(560px, calc(100vw - 24px));
+  overflow: hidden;
+}
+
+.sheet-handle-bar {
+  display: none;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.sheet-header h2 {
+  margin: 2px 0 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 767px) {
+  .quick-add-sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: 100vw;
+    max-height: 92vh;
+    max-height: 92dvh;
+    margin: 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .sheet-handle-bar {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0 2px;
+    flex-shrink: 0;
+  }
+
+  .sheet-handle-bar span {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--input-border);
+  }
+
+  .sheet-header {
+    padding: 8px 16px 12px;
+  }
+
+  .sheet-body {
+    padding: 14px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ── Header slim mobile + remoção da pilha de 2 FABs ─────────────────────────── */
+.btn-icon-header {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-icon-header:hover {
+  background: var(--bg-secondary);
+  border-color: var(--primary);
+}
+
+html.dark .btn-icon-header {
+  color: #34d399;
+}
+
+.user-account-icon {
+  display: none;
+  flex-shrink: 0;
+}
+
+.date-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.date-pill-mobile {
+  display: none;
+}
+
+.btn-date-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  /* Remove pilha de 2 FABs: Assistente IA vai para o header; só fica o FAB + */
+  .chat-fab {
+    display: none !important;
+  }
+
+  .fab-add {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    right: 16px;
+  }
+
+  .page-shell {
+    padding: calc(8px + env(safe-area-inset-top)) 10px 16px;
+  }
+
+  .app-card {
+    padding: 14px 14px calc(86px + env(safe-area-inset-bottom));
+    border-radius: 16px;
+  }
+
+  .app-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 10px 8px;
+    margin-bottom: 14px;
+  }
+
+  .brand-block {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .brand-block .eyebrow {
+    display: none;
+  }
+
+  .brand-block h1 {
+    font-size: 1.25rem;
+    line-height: 1.15;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .user-panel {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .btn-chat-header-mobile {
+    display: inline-flex;
+  }
+
+  .user-panel .btn-theme-toggle,
+  .user-panel .btn-logout-desktop {
+    display: none;
+  }
+
+  .user-account-btn {
+    min-height: 38px !important;
+    min-width: 38px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+
+  .user-account-icon {
+    display: block;
+  }
+
+  .user-account-btn span {
+    display: none;
+  }
+
+  .btn-install-pwa {
+    height: 38px;
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 10px;
+  }
+
+  .btn-install-pwa span {
+    display: none;
+  }
+
+  /* Faixa inline compacta de data (substitui card verde alto) */
+  .date-panel-compact {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding: 6px 8px;
+    border-radius: var(--radius-md);
+    box-shadow: none;
+  }
+
+  .date-panel-compact .date-panel-label,
+  .date-panel-compact .date-panel-value,
+  .date-panel-compact .date-panel-input-label {
+    display: none;
+  }
+
+  .date-panel-compact .date-nav-row {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .date-panel-compact .btn-date-nav {
+    width: 38px;
+    height: 38px;
+    border-color: rgba(247, 251, 249, 0.25);
+  }
+
+  .date-pill-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 800;
+    text-align: center;
+    text-transform: capitalize;
+  }
+
+  .date-input-wrap .form-control {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  /* Títulos mais enxutos para colocar anéis de macro na 1ª dobra */
+  .page-heading {
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+
+  .page-heading p {
+    display: none;
+  }
+
+  .page-heading--dashboard {
+    display: none;
+  }
+
+  .page-heading h2 {
+    font-size: 1.25rem;
+  }
+
+  /* Refeições: remove cards duplicados no mobile e mostra total no topo */
+  .meal-summary-grid--desktop {
+    display: none;
+  }
+
+  .refeicao-total-bar--top {
+    display: flex;
+    margin-bottom: 14px;
+    border-radius: var(--radius-md);
+  }
+
+  .refeicao-total-bar--bottom {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .refeicao-total-bar--top {
+    display: none;
+  }
+}
+
+/* ── Refeições: ações por card e preview de templates ────────────────────────── */
+.refeicao-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-add-item-meal {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: rgba(29, 107, 87, 0.08);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.btn-add-item-meal:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html.dark .btn-add-item-meal {
+  border-color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+  color: #34d399;
+}
+
+html.dark .btn-add-item-meal:hover {
+  background: #34d399;
+  color: #0F172A;
+}
+
+.template-card-preview {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.tpl-form-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.refeicao-completa-form-header {
+  margin-top: 16px;
+}
+
+/* ── Alimentos e Metas ───────────────────────────────────────────────────────── */
+.label-opt {
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.kcal-auto-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.kcal-auto-row .form-control {
+  flex: 1 1 160px;
+}
+
+.kcal-auto-row .btn-compact {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.food-filter-group {
+  margin-bottom: 12px;
+}
+
+.form-actions-bounded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.form-actions-bounded .btn {
+  flex: 1 1 180px;
+}
+
+@media (min-width: 768px) {
+  .form-actions-bounded {
+    max-width: 440px;
+  }
+}
+
+.goals-sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.goals-sync-bar strong {
+  color: var(--text-primary);
+}
+
+.btn-inline-link {
+  padding: 4px 10px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-inline-link:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html.dark .btn-inline-link {
+  border-color: #34d399;
+  color: #34d399;
+}
+
+/* ── Relatórios: chips de período, export inline, gráfico e tabelas @container ─ */
+.period-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.period-chip {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.period-chip.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html.dark .period-chip.is-active {
+  border-color: #34d399;
+  background: #34d399;
+  color: #0F172A;
+}
+
+@media (max-width: 767px) {
+  .report-export-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .report-export-actions .btn-compact {
+    min-height: 42px;
+    padding: 0 8px;
+    font-size: 0.84rem;
+  }
+}
+
+.report-bars-chart {
+  padding: 24px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.report-bars-plot {
+  position: relative;
+  height: 116px;
+}
+
+.report-bars-goal-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.report-bars-goal-line span {
+  position: absolute;
+  right: 0;
+  top: -21px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--accent-dark);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+html.dark .report-bars-goal-line span {
+  color: #fbbf24;
+}
+
+.report-bars-track {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 100%;
+}
+
+.report-bar-fill-wrap {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.report-bar-fill {
+  width: 100%;
+  max-width: 28px;
+  border-radius: 4px 4px 0 0;
+  background: var(--primary);
+  transition: height 0.25s ease;
+}
+
+.report-bar-fill.is-ok   { background: var(--success); }
+.report-bar-fill.is-over { background: var(--danger); }
+
+.report-bars-labels {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+  min-height: 16px;
+}
+
+.report-bar-label-cell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.report-bar-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.report-meal-subtitle {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.report-table--compact {
+  font-size: 0.84rem;
+}
+
+/* Tabelas responsivas via @container: empilha em cards legíveis em telas estreitas */
+.report-table-container {
+  container-type: inline-size;
+}
+
+@container (width < 580px) {
+  .report-table--stackable {
+    min-width: 0 !important;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .report-table--stackable thead {
+    display: none;
+  }
+
+  .report-table--stackable,
+  .report-table--stackable tbody,
+  .report-table--stackable tr,
+  .report-table--stackable th,
+  .report-table--stackable td {
+    display: block;
+    width: 100%;
+  }
+
+  .report-table--stackable tr {
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .report-table--stackable tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .report-table--stackable tbody th {
+    padding: 8px 12px !important;
+    background: var(--bg-secondary) !important;
+    color: var(--text-primary) !important;
+    font-size: 0.86rem !important;
+    font-weight: 800;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .report-table--stackable tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 12px !important;
+    font-size: 0.84rem !important;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+  }
+
+  .report-table--stackable tbody td:last-child {
+    border-bottom: none;
+  }
+
+  .report-table--stackable tbody td::before {
+    content: attr(data-label);
+    color: var(--text-secondary);
+    font-weight: 700;
+    text-align: left;
+  }
+}
+
+/* Impressão PDF mantém tabelas tradicionais */
+@media print {
+  .report-table-container {
+    container-type: normal;
+  }
+  .report-table--stackable {
+    display: table !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .report-table--stackable thead { display: table-header-group !important; }
+  .report-table--stackable tbody { display: table-row-group !important; }
+  .report-table--stackable tr    { display: table-row !important; border: none !important; margin: 0 !important; }
+  .report-table--stackable th,
+  .report-table--stackable td    { display: table-cell !important; text-align: left !important; }
+  .report-table--stackable td::before { content: none !important; }
+  .skip-link,
+  dialog.app-dialog { display: none !important; }
+}
+
+/* ── AuthModal: abas + mostrar senha + regra inline ──────────────────────────── */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.auth-tab {
+  min-height: 40px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.auth-tab.is-active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+html.dark .auth-tab.is-active {
+  color: #34d399;
+}
+
+.password-field-wrap {
+  position: relative;
+}
+
+.password-input {
+  padding-right: 46px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.auth-pwd-rule {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.auth-pwd-rule.is-valid {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.auth-actions--single {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.auth-secondary-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+}
+
+/* ── ChatPanel: 100dvh, botões de conversa acessíveis e sugestões ────────────── */
+.chat-panel {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.chat-conv-row {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+button.chat-conv-item {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto 0;
+  padding: 12px 4px;
+}
+
+.chat-suggestions-title {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.chat-suggestion-chip {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.chat-suggestion-chip:hover {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.chat-md-list--ol {
+  list-style: decimal;
+}
+
+/* ── Alvos de toque confortáveis em telas touch (pointer: coarse) ────────────── */
+@media (pointer: coarse) {
+  .refeicao-card-delete,
+  .nova-refeicao-item-remove,
+  .btn-template-excluir,
+  .refeicao-drag-handle,
+  .chat-header-close,
+  .conta-modal-close,
+  .remover,
+  .date-chip-remove,
+  .app-toast-close,
+  .food-search-clear,
+  .password-toggle-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .editar-registro,
+  .btn-salvar-template,
+  .btn-add-item-meal,
+  .btn-date-nav,
+  .qty-chip,
+  .app-select.move-select .app-select-trigger {
+    min-height: 44px;
+  }
+
+  .refeicao-card-delete {
+    margin-left: 6px;
+  }
+}
+
+/* ── Respeito a prefers-reduced-motion ───────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

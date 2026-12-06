@@ -12,78 +12,31 @@
     </button>
   </div>
 
-  <!-- Meal summary grid: reactive -->
-  <section class="meal-summary-grid" aria-label="Resumo por refeicao">
+  <!-- Meal summary grid (oculto no mobile para evitar duplicação com os cards abertos abaixo) -->
+  <section class="meal-summary-grid meal-summary-grid--desktop" aria-label="Resumo por refeição">
     <article v-for="tipo in tiposComTotais" :key="tipo.id" class="meal-summary-card">
       <span class="meal-summary-name">{{ tipo.nome }}</span>
       <strong class="meal-summary-calories">{{ fmt(tipo.totais.calorias) }} kcal</strong>
-      <span class="meal-summary-macros">C {{ fmt(tipo.totais.carboidratos) }}g | P {{ fmt(tipo.totais.proteinas) }}g | G {{ fmt(tipo.totais.gorduras) }}g</span>
+      <span class="meal-summary-macros">C {{ fmt(tipo.totais.carboidratos) }}g · P {{ fmt(tipo.totais.proteinas) }}g · G {{ fmt(tipo.totais.gorduras) }}g</span>
       <span class="meal-summary-count">{{ tipo.itens.length }} {{ tipo.itens.length === 1 ? 'item' : 'itens' }}</span>
     </article>
   </section>
 
-  <!-- Edit panel: fully reactive -->
-  <section v-if="edicaoAberta" ref="editPanelRef" class="panel edit-record-panel" id="painelEdicaoRegistro">
-    <div class="panel-heading panel-heading-table">
-      <div>
-        <span class="panel-kicker">Edição</span>
-        <h2>Editar registro</h2>
-      </div>
-      <p>Atualize alimento, quantidade ou refeição mantendo os macros recalculados.</p>
+  <!-- Total compacto no topo (mobile) -->
+  <div class="refeicao-total-bar refeicao-total-bar--top" aria-label="Total nutricional do dia">
+    <span class="refeicao-total-label">Total do dia</span>
+    <div class="refeicao-total-macros">
+      <span>C <strong>{{ fmt(totalDia.carboidratos) }}</strong>g</span>
+      <span>P <strong>{{ fmt(totalDia.proteinas) }}</strong>g</span>
+      <span>G <strong>{{ fmt(totalDia.gorduras) }}</strong>g</span>
+      <span class="refeicao-total-cal"><strong>{{ fmt(totalDia.calorias) }}</strong>&nbsp;kcal</span>
     </div>
-    <div class="form-grid">
-      <div class="field-group span-12">
-        <label for="editarBuscaAlimento" class="form-label">Alimento</label>
-        <FoodSearchDropdown
-          :food-search="editSearch"
-          input-id="editarBuscaAlimento"
-          ref="editSearchWrapperRef"
-          @selecionar="editSearch.selecionar"
-        />
-        <div class="food-category-shortcuts">
-          <button
-            v-for="cat in editSearch.categorias"
-            :key="cat.id"
-            type="button"
-            class="food-category-chip"
-            @click="editSearch.buscarPorCategoria(cat.id)"
-          >{{ cat.label }}</button>
-        </div>
-        <p class="field-hint">
-          {{ alimentoEdicaoAtivo
-            ? `${alimentoEdicaoAtivo.nome} — C ${fmt(alimentoEdicaoAtivo.carboidratos)}g | P ${fmt(alimentoEdicaoAtivo.proteinas)}g | G ${fmt(alimentoEdicaoAtivo.gorduras)}g | ${fmt(alimentoEdicaoAtivo.calorias)} kcal/100g${alimentoEdicaoAtivo._removido ? ' (alimento removido da biblioteca)' : ''}`
-            : 'Selecione um alimento cadastrado para salvar a edição.' }}
-        </p>
-      </div>
-      <div class="field-group span-12 span-md-6">
-        <label for="editarTipoRefeicao" class="form-label">Refeição</label>
-        <AppSelect
-          v-model="edicaoDestRef"
-          :options="tiposRefeicao.map(t => ({ value: t.id, label: t.nome }))"
-        />
-      </div>
-      <div class="field-group span-12 span-md-6">
-        <label for="editarQuantidade" class="form-label">Quantidade (g)</label>
-        <input
-          type="number"
-          id="editarQuantidade"
-          ref="editQtdRef"
-          v-model.number="edicaoQtd"
-          class="form-control"
-          placeholder="Ex.: 150"
-          min="0.01"
-          step="0.01"
-          inputmode="decimal"
-        >
-      </div>
-      <div class="field-group span-12 edit-actions-row">
-        <button class="btn btn-primary" type="button" @click="salvarEdicao">Salvar alteração</button>
-        <button class="btn btn-outline-secondary" type="button" @click="cancelarEdicao">Cancelar</button>
-      </div>
-    </div>
-  </section>
+  </div>
 
-  <!-- Meal table: reactive -->
+  <!-- Modal/sheet nativo de edição de registro -->
+  <EditMealDialog :registro="registroEmEdicao" @fechar="registroEmEdicao = null" />
+
+  <!-- Meal cards -->
   <section class="panel">
     <div class="panel-heading panel-heading-table">
       <div>
@@ -124,14 +77,13 @@
           </div>
           <div class="refeicao-card-meta">
             <span class="refeicao-card-kcal">{{ fmt(tipo.totais.calorias) }} kcal</span>
-            <svg class="refeicao-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            <button type="button" class="refeicao-card-delete" :aria-label="`Excluir refeição ${tipo.nome}`" @click.stop="removerTipo(tipo.id)">&times;</button>
+            <svg class="refeicao-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            <button type="button" class="refeicao-card-delete" :aria-label="`Excluir refeição ${tipo.nome}`" @click.stop.prevent="removerTipo(tipo)">&times;</button>
           </div>
         </summary>
         <div class="refeicao-card-body">
           <p v-if="!tipo.itens.length" class="refeicao-item-vazio">Nenhum alimento adicionado.</p>
-          <template v-else>
-            <TransitionGroup name="meal-item" tag="div">
+          <TransitionGroup v-else name="meal-item" tag="div">
             <div v-for="(item, index) in tipo.itens" :key="item.id || `${tipo.id}-${index}`" class="refeicao-item">
               <div class="refeicao-item-info">
                 <span class="refeicao-item-name">{{ item.nome }}</span>
@@ -147,26 +99,32 @@
                 <button type="button" class="editar-registro" :aria-label="`Editar ${item.nome}`" @click="iniciarEdicao(tipo.id, index)">Editar</button>
                 <AppSelect
                   class="move-select"
+                  :aria-label="`Mover ${item.nome} para outra refeição`"
                   :model-value="''"
                   :options="[{ value: '', label: 'Mover' }, ...tiposRefeicao.filter(t => t.id !== tipo.id).map(t => ({ value: t.id, label: t.nome }))]"
                   @update:model-value="destId => destId && moverItem(tipo.id, index, destId)"
                 />
-                <button type="button" class="remover" :aria-label="`Remover ${item.nome}`" @click="removerItem(tipo.id, index)">x</button>
+                <button type="button" class="remover" :aria-label="`Remover ${item.nome}`" @click="removerItem(tipo.id, index)">&times;</button>
               </div>
             </div>
-            </TransitionGroup>
-            <div class="refeicao-card-footer">
-              <button type="button" class="btn-salvar-template" @click="salvarTemplate(tipo.id)">Salvar como refeição completa</button>
-            </div>
-          </template>
+          </TransitionGroup>
+
+          <div class="refeicao-card-footer">
+            <button type="button" class="btn-add-item-meal" @click="uiStore.abrirQuickAdd({ refeicaoId: tipo.id })">
+              + Adicionar alimento
+            </button>
+            <button v-if="tipo.itens.length" type="button" class="btn-salvar-template" @click="salvarTemplate(tipo.id)">
+              Salvar como template
+            </button>
+          </div>
         </div>
       </details>
       </TransitionGroup>
       <button type="button" class="btn-add-refeicao" @click="adicionarTipo">+ Nova refeição</button>
     </div>
 
-    <!-- Total bar: reactive -->
-    <div class="refeicao-total-bar">
+    <!-- Total bar (desktop) -->
+    <div class="refeicao-total-bar refeicao-total-bar--bottom">
       <span class="refeicao-total-label">Total do dia</span>
       <div class="refeicao-total-macros">
         <span>C <strong>{{ fmt(totalDia.carboidratos) }}</strong>g</span>
@@ -177,7 +135,7 @@
     </div>
   </section>
 
-  <!-- Templates: fully reactive -->
+  <!-- Templates -->
   <section class="panel" id="secaoRefeicaoCompleta">
     <div class="panel-heading panel-heading-table">
       <div>
@@ -187,16 +145,21 @@
       <p>Grupos de alimentos pré-salvos para adicionar ao seu dia com um toque.</p>
     </div>
 
-    <!-- Template list -->
     <div>
-      <p v-if="!templatesRefeicao.length" class="template-selection-empty">Nenhuma refeição completa salva ainda.</p>
-      <div v-for="tpl in templatesRefeicao" :key="tpl.id" class="template-card">
+      <p v-if="!templatesComTotais.length" class="template-selection-empty">Nenhuma refeição completa salva ainda. Salve uma refeição do dia ou crie uma nova abaixo.</p>
+      <div v-for="tpl in templatesComTotais" :key="tpl.id" class="template-card">
         <div class="template-card-info">
           <span class="template-card-nome">{{ tpl.nome }}</span>
-          <span class="template-card-meta">{{ tpl.itens?.length || 0 }} itens</span>
+          <span class="template-card-meta">
+            {{ tpl.itens.length }} {{ tpl.itens.length === 1 ? 'item' : 'itens' }} · {{ fmt(tpl.totais.calorias) }} kcal
+            (C {{ fmt(tpl.totais.carboidratos) }}g · P {{ fmt(tpl.totais.proteinas) }}g · G {{ fmt(tpl.totais.gorduras) }}g)
+          </span>
+          <span v-if="tpl.preview" class="template-card-preview">{{ tpl.preview }}</span>
         </div>
         <div class="template-card-actions">
           <AppSelect
+            class="template-meal-select"
+            :aria-label="`Refeição de destino para ${tpl.nome}`"
             :model-value="tplDestinos[tpl.id] || ''"
             @update:model-value="v => (tplDestinos[tpl.id] = v)"
             :options="[{ value: '', label: 'Aplicar em...' }, ...tiposRefeicao.map(t => ({ value: t.id, label: t.nome }))]"
@@ -209,22 +172,23 @@
           <button
             type="button"
             class="btn-template-excluir"
-            @click="excluirTemplate(tpl.id)"
+            :aria-label="`Excluir template ${tpl.nome}`"
+            @click="excluirTemplate(tpl)"
           >&times;</button>
         </div>
       </div>
     </div>
 
     <!-- Template creation form -->
-    <div v-if="tplFormAberto" class="refeicao-completa-form-header" style="margin-top:1rem;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
+    <div v-if="tplFormAberto" class="refeicao-completa-form-header">
+      <div class="tpl-form-topbar">
         <span class="refeicao-completa-form-titulo">Nova refeição completa</span>
-        <button type="button" class="btn-ghost-sm" aria-label="Fechar formulário" @click="fecharTplForm">&times;</button>
+        <button type="button" class="conta-modal-close" aria-label="Fechar formulário" @click="fecharTplForm">&times;</button>
       </div>
       <div class="form-grid refeicao-completa-form-grid">
         <div class="field-group span-12">
-          <label class="form-label">Nome da refeição completa</label>
-          <input type="text" v-model="tplNome" class="form-control" placeholder="Ex.: Café da manhã habitual">
+          <label for="tplNomeInput" class="form-label">Nome da refeição completa</label>
+          <input id="tplNomeInput" type="text" v-model="tplNome" class="form-control" placeholder="Ex.: Café da manhã habitual">
         </div>
         <div class="field-group span-12">
           <label for="tplBuscaAlimento" class="form-label">Buscar alimento</label>
@@ -236,8 +200,19 @@
           />
         </div>
         <div class="field-group span-8 span-md-6">
-          <label class="form-label">Quantidade (g)</label>
-          <input type="number" v-model.number="tplQtd" class="form-control" placeholder="Ex.: 150" min="0.01" step="0.01" inputmode="decimal">
+          <label for="tplQtdInput" class="form-label">Quantidade (g)</label>
+          <input
+            id="tplQtdInput"
+            type="number"
+            v-model="tplQtdTexto"
+            class="form-control"
+            placeholder="Ex.: 150"
+            min="0.01"
+            step="0.01"
+            inputmode="decimal"
+            enterkeyhint="done"
+            @keydown.enter.prevent="adicionarItemTpl"
+          >
         </div>
         <div class="field-group span-4 span-md-6 field-group-end">
           <button class="btn btn-outline-secondary w-100" type="button" @click="adicionarItemTpl">Adicionar</button>
@@ -245,10 +220,15 @@
         <div class="field-group span-12">
           <div class="nova-refeicao-itens">
             <p v-if="!tplItens.length" class="nova-refeicao-empty">Nenhum alimento adicionado ainda.</p>
-            <div v-for="(item, idx) in tplItens" :key="idx" class="nova-refeicao-item">
+            <div v-for="(item, idx) in tplItens" :key="item.id || idx" class="nova-refeicao-item">
               <span class="nova-refeicao-item-nome">{{ item.nome }}</span>
               <span class="nova-refeicao-item-qty">{{ fmt(item.quantidade) }}g</span>
-              <button type="button" class="nova-refeicao-item-remove" @click="tplItens.splice(idx, 1)">&times;</button>
+              <button
+                type="button"
+                class="nova-refeicao-item-remove"
+                :aria-label="`Remover ${item.nome} do template`"
+                @click="tplItens.splice(idx, 1)"
+              >&times;</button>
             </div>
           </div>
         </div>
@@ -269,72 +249,65 @@
 import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { useTrackerStore } from '../stores/tracker.js'
 import { useUIStore } from '../stores/ui.js'
-import { useFoodStore } from '../stores/food.js'
 import { useFoodSearch } from '../composables/useFoodSearch.js'
 import { somarDias } from '../composables/datas.js'
 import AppSelect from '../components/AppSelect.vue'
 import FoodSearchDropdown from '../components/FoodSearchDropdown.vue'
+import EditMealDialog from '../components/EditMealDialog.vue'
 
 const trackerStore = useTrackerStore()
 const uiStore      = useUIStore()
-const foodStore    = useFoodStore()
+const tplSearch    = useFoodSearch()
 
-// ── Food search instances ──────────────────────────────────────────────────────
-const editSearch = useFoodSearch()
-const tplSearch  = useFoodSearch()
-
-// ── Edit panel state ───────────────────────────────────────────────────────────
-const edicaoAberta   = ref(false)
-const edicaoData     = ref('')      // original date when edit started
-const edicaoItemId   = ref(null)    // original entry id (protects against index shift)
-const edicaoOrigRef  = ref('')      // meal type id (origin)
-const edicaoIndex    = ref(-1)
-const edicaoDestRef          = ref('')      // meal type id (destination — may differ)
-const edicaoQtd              = ref(0)
-const edicaoAlimentoFallback = ref(null)    // snapshot por 100g se alimento original foi excluído
-const editPanelRef           = ref(null)
-const editSearchWrapperRef   = ref(null)
-const editQtdRef             = ref(null)
-
-const alimentoEdicaoAtivo = computed(() => {
-  if (editSearch.alimentoSelecionado.value) return editSearch.alimentoSelecionado.value
-  const fb = edicaoAlimentoFallback.value
-  if (fb && foodStore.normText(editSearch.termo.value) === foodStore.normText(fb.nome)) {
-    return fb
-  }
-  return null
-})
+const registroEmEdicao = ref(null)
 
 watch(() => trackerStore.dataAtual, () => {
-  if (edicaoAberta.value) cancelarEdicao()
+  if (registroEmEdicao.value) registroEmEdicao.value = null
 })
 
 // ── Templates state ────────────────────────────────────────────────────────────
-const tplFormAberto      = ref(false)
-const tplNome            = ref('')
-const tplQtd             = ref(0)
-const tplItens           = ref([])
-const tplDestinos        = reactive({})
+const tplFormAberto = ref(false)
+const tplNome       = ref('')
+const tplQtdTexto   = ref('')
+const tplItens      = ref([])
+const tplDestinos   = reactive({})
 
 // ── Computed ───────────────────────────────────────────────────────────────────
-const tiposRefeicao   = computed(() => trackerStore.tiposRefeicao)
+const tiposRefeicao     = computed(() => trackerStore.tiposRefeicao)
 const templatesRefeicao = computed(() => trackerStore.templatesRefeicao)
 
 const refeicoesDoDia = computed(() =>
   trackerStore.refeicoesPorData[trackerStore.dataAtual] || {}
 )
 
+function somarItens(itens) {
+  return (itens || []).reduce((acc, item) => {
+    acc.carboidratos += Number(item.carboidratos) || 0
+    acc.proteinas    += Number(item.proteinas)    || 0
+    acc.gorduras     += Number(item.gorduras)     || 0
+    acc.calorias     += Number(item.calorias)     || 0
+    return acc
+  }, { carboidratos: 0, proteinas: 0, gorduras: 0, calorias: 0 })
+}
+
 const tiposComTotais = computed(() =>
   tiposRefeicao.value.map(tipo => {
     const itens = refeicoesDoDia.value[tipo.id] || []
-    const totais = itens.reduce((acc, item) => {
-      acc.carboidratos += Number(item.carboidratos) || 0
-      acc.proteinas    += Number(item.proteinas)    || 0
-      acc.gorduras     += Number(item.gorduras)     || 0
-      acc.calorias     += Number(item.calorias)     || 0
-      return acc
-    }, { carboidratos: 0, proteinas: 0, gorduras: 0, calorias: 0 })
-    return { ...tipo, itens, totais }
+    return { ...tipo, itens, totais: somarItens(itens) }
+  })
+)
+
+const templatesComTotais = computed(() =>
+  templatesRefeicao.value.map(tpl => {
+    const itens = Array.isArray(tpl.itens) ? tpl.itens : []
+    const nomes = itens.slice(0, 3).map(i => i.nome).filter(Boolean)
+    const extra = itens.length > 3 ? ` +${itens.length - 3}` : ''
+    return {
+      ...tpl,
+      itens,
+      totais: somarItens(itens),
+      preview: nomes.length ? `${nomes.join(', ')}${extra}` : '',
+    }
   })
 )
 
@@ -351,8 +324,7 @@ const totalDia = computed(() =>
 const quantidadeOntem = computed(() => {
   const data = trackerStore.dataAtual
   if (!data) return 0
-  const ontem = somarDias(data, -1)
-  return trackerStore.getQuantidadeItensDia(ontem)
+  return trackerStore.getQuantidadeItensDia(somarDias(data, -1))
 })
 
 function fmt(v) { return String(Math.round(Number(v) || 0)) }
@@ -363,128 +335,53 @@ function iniciarEdicao(refeicaoId, index) {
   const data = trackerStore.dataAtual
   const item = trackerStore.getItemRefeicao(data, refeicaoId, index)
   if (!item) return
-  edicaoData.value    = data
-  edicaoItemId.value  = item.id || null
-  edicaoOrigRef.value = refeicaoId
-  edicaoIndex.value   = index
-  edicaoDestRef.value = refeicaoId
-  edicaoQtd.value     = item.quantidade
-  edicaoAberta.value  = true
-  // Pre-fill food search (com fallback por 100g se o alimento personalizado foi removido)
-  edicaoAlimentoFallback.value = null
-  const alimento = item.alimentoId ? foodStore.getAlimentoPorId(item.alimentoId) : null
-  if (alimento) {
-    editSearch.selecionar(alimento)
-  } else {
-    const fator = item.quantidade > 0 ? 100 / item.quantidade : 0
-    edicaoAlimentoFallback.value = {
-      id: item.alimentoId || null,
-      nome: item.nome,
-      carboidratos: (Number(item.carboidratos) || 0) * fator,
-      proteinas:    (Number(item.proteinas)    || 0) * fator,
-      gorduras:     (Number(item.gorduras)     || 0) * fator,
-      calorias:     (Number(item.calorias)     || 0) * fator,
-      _removido:    true,
-    }
-    editSearch.limpar()
-    editSearch.termo.value = item.nome
-  }
-  nextTick(() => {
-    if (editPanelRef.value) {
-      editPanelRef.value.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-    if (editQtdRef.value) editQtdRef.value.focus()
-  })
-}
-
-function salvarEdicao() {
-  const alimento = alimentoEdicaoAtivo.value
-  if (!alimento) {
-    uiStore.mostrarToast('Selecione um alimento antes de salvar.', 'error')
-    return
-  }
-  if (!edicaoQtd.value || edicaoQtd.value <= 0) {
-    uiStore.mostrarToast('Informe uma quantidade válida.', 'error')
-    return
-  }
-  const dataAlvo = edicaoData.value || trackerStore.dataAtual
-  const listaOrig = trackerStore.getRefeicoesDoDia(dataAlvo)[edicaoOrigRef.value] || []
-  const idxAtual = edicaoItemId.value
-    ? listaOrig.findIndex(i => i.id === edicaoItemId.value)
-    : edicaoIndex.value
-  if (idxAtual < 0 || idxAtual >= listaOrig.length) {
-    uiStore.mostrarToast('O registro em edição não foi encontrado.', 'error')
-    cancelarEdicao()
-    return
-  }
-
-  const f = edicaoQtd.value / 100
-  const itemAtualizado = {
-    id:           listaOrig[idxAtual]?.id,
-    alimentoId:   alimento.id,
-    nome:         alimento.nome,
-    quantidade:   edicaoQtd.value,
-    carboidratos: alimento.carboidratos * f,
-    proteinas:    alimento.proteinas    * f,
-    gorduras:     alimento.gorduras     * f,
-    calorias:     alimento.calorias     * f,
-  }
-  const atualizado = trackerStore.atualizarItemRefeicao(
-    dataAlvo,
-    edicaoOrigRef.value,
-    idxAtual,
-    edicaoDestRef.value,
-    itemAtualizado
-  )
-  if (!atualizado) {
-    uiStore.mostrarToast('Não foi possível atualizar o registro.', 'error')
-    return
-  }
-  if (!alimento._removido && alimento.id) {
-    trackerStore.registrarHistoricoAlimento(alimento.id, true)
-  }
-  uiStore.mostrarToast('Registro atualizado.', 'success')
-  cancelarEdicao()
-}
-
-function cancelarEdicao() {
-  edicaoAberta.value           = false
-  edicaoData.value             = ''
-  edicaoItemId.value           = null
-  edicaoOrigRef.value          = ''
-  edicaoIndex.value            = -1
-  edicaoDestRef.value          = ''
-  edicaoQtd.value              = 0
-  edicaoAlimentoFallback.value = null
-  editSearch.limpar()
+  registroEmEdicao.value = { data, refeicaoId, index, item }
 }
 
 function moverItem(refeicaoId, index, destId) {
-  if (destId) trackerStore.moverItem(trackerStore.dataAtual, refeicaoId, index, destId)
+  if (!destId) return
+  const ok = trackerStore.moverItem(trackerStore.dataAtual, refeicaoId, index, destId)
+  if (ok) {
+    const nomeDest = tiposRefeicao.value.find(t => t.id === destId)?.nome
+    uiStore.mostrarToast(nomeDest ? `Item movido para ${nomeDest}.` : 'Item movido.', 'success')
+  }
 }
 
 function removerItem(refeicaoId, index) {
-  trackerStore.removerItem(trackerStore.dataAtual, refeicaoId, index)
+  const data = trackerStore.dataAtual
+  const removido = trackerStore.removerItem(data, refeicaoId, index)
+  if (!removido) return
+  uiStore.mostrarToast(`"${removido.nome}" removido.`, 'info', {
+    duracao: 6000,
+    acaoLabel: 'Desfazer',
+    onAcao: () => {
+      trackerStore.inserirItemNoIndice(data, refeicaoId, index, removido)
+      uiStore.mostrarToast(`"${removido.nome}" restaurado.`, 'success')
+    },
+  })
 }
 
-function removerTipo(id) {
+async function removerTipo(tipo) {
   if (tiposRefeicao.value.length <= 1) {
     uiStore.mostrarToast('É necessário manter pelo menos uma refeição.', 'error')
     return
   }
-  if (!confirm('Excluir esta refeição e todos os seus itens em todos os dias?')) return
-  if (edicaoAberta.value && (edicaoOrigRef.value === id || edicaoDestRef.value === id)) {
-    cancelarEdicao()
+  const ok = await uiStore.abrirConfirmacao({
+    titulo: `Excluir "${tipo.nome}"?`,
+    mensagem: 'Esta refeição e todos os itens registrados nela serão removidos em todos os dias.',
+    confirmarLabel: 'Sim, excluir',
+    cancelarLabel: 'Voltar',
+    destrutivo: true,
+  })
+  if (!ok) return
+  if (registroEmEdicao.value?.refeicaoId === tipo.id) {
+    registroEmEdicao.value = null
   }
-  trackerStore.removerTipoRefeicao(id)
+  trackerStore.removerTipoRefeicao(tipo.id)
+  uiStore.mostrarToast(`Refeição "${tipo.nome}" excluída.`, 'info')
 }
 
 // ── Reordenação de refeições (arrastar e soltar) ───────────────────────────────
-// Drag via pointer events no handle: o card arrastado segue o ponteiro com
-// translateY; os demais reordenam ao vivo quando o centro do card cruza o
-// ponto médio de um vizinho. Coordenadas via pageY/offsetTop (documento),
-// imunes aos transforms transitórios do TransitionGroup.
-
 const listaCardsRef = ref(null)
 const dragRefeicao  = reactive({ ativo: false, id: null, dy: 0, startY: 0, ultimoY: 0, ordemInicial: '' })
 let reordenandoCards = false
@@ -530,7 +427,6 @@ async function moverDragRefeicao(e) {
   const [movido] = tipos.splice(idx, 1)
   tipos.splice(novoIdx, 0, movido)
   await nextTick()
-  // Compensa o deslocamento natural do card no novo slot para o arrasto seguir contínuo
   dragRefeicao.startY += el.offsetTop - offsetAntes
   dragRefeicao.dy      = dragRefeicao.ultimoY - dragRefeicao.startY
   reordenandoCards = false
@@ -555,12 +451,20 @@ function moverTipoPorTeclado(tipoId, delta) {
   trackerStore.reordenarTiposRefeicao(ids)
 }
 
-function adicionarTipo() {
-  const nome = prompt('Nome da nova refeição:')
-  if (nome && nome.trim()) trackerStore.adicionarTipoRefeicao(nome.trim())
+async function adicionarTipo() {
+  const nome = await uiStore.abrirPrompt({
+    titulo: 'Nova refeição',
+    label: 'Nome da refeição',
+    placeholder: 'Ex.: Pré-treino, Ceia',
+    confirmarLabel: 'Criar refeição',
+  })
+  if (nome && nome.trim()) {
+    trackerStore.adicionarTipoRefeicao(nome.trim())
+    uiStore.mostrarToast(`Refeição "${nome.trim()}" criada.`, 'success')
+  }
 }
 
-function salvarTemplate(refeicaoId) {
+async function salvarTemplate(refeicaoId) {
   const itens = refeicoesDoDia.value[refeicaoId] || []
   if (!itens.length) {
     uiStore.mostrarToast('Adicione alimentos à refeição antes de salvar como template.', 'error')
@@ -568,14 +472,19 @@ function salvarTemplate(refeicaoId) {
   }
   const tipo = tiposRefeicao.value.find(t => t.id === refeicaoId)
   const nomeDefault = tipo ? tipo.nome : 'Refeição completa'
-  const nome = prompt('Nome do template:', nomeDefault)
+  const nome = await uiStore.abrirPrompt({
+    titulo: 'Salvar como template',
+    mensagem: 'Você poderá aplicar este conjunto de alimentos em qualquer dia com um toque.',
+    label: 'Nome do template',
+    valorInicial: nomeDefault,
+    confirmarLabel: 'Salvar template',
+  })
   if (!nome || !nome.trim()) return
-  const template = {
+  trackerStore.adicionarTemplate({
     id:    `tpl:${Date.now()}`,
     nome:  nome.trim(),
     itens: itens.map(i => ({ ...i })),
-  }
-  trackerStore.adicionarTemplate(template)
+  })
   uiStore.mostrarToast('Template salvo com sucesso.', 'success')
 }
 
@@ -593,7 +502,7 @@ function repetirRefeicao() {
 function abrirTplForm() {
   tplFormAberto.value = true
   tplNome.value = ''
-  tplQtd.value = 0
+  tplQtdTexto.value = ''
   tplItens.value = []
   tplSearch.limpar()
 }
@@ -605,32 +514,32 @@ function fecharTplForm() {
 
 function adicionarItemTpl() {
   const alimento = tplSearch.alimentoSelecionado.value
+  const qtd = Number.parseFloat(String(tplQtdTexto.value).replace(',', '.'))
   if (!alimento) { uiStore.mostrarToast('Selecione um alimento.', 'error'); return }
-  if (!tplQtd.value || tplQtd.value <= 0) { uiStore.mostrarToast('Informe a quantidade.', 'error'); return }
-  const f = tplQtd.value / 100
+  if (!Number.isFinite(qtd) || qtd <= 0) { uiStore.mostrarToast('Informe uma quantidade válida.', 'error'); return }
+  const f = qtd / 100
   tplItens.value.push({
-    id:           `tpl-item:${Date.now()}`,
+    id:           `tpl-item:${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
     alimentoId:   alimento.id,
     nome:         alimento.nome,
-    quantidade:   tplQtd.value,
+    quantidade:   qtd,
     carboidratos: alimento.carboidratos * f,
     proteinas:    alimento.proteinas    * f,
     gorduras:     alimento.gorduras     * f,
     calorias:     alimento.calorias     * f,
   })
   tplSearch.limpar()
-  tplQtd.value = 0
+  tplQtdTexto.value = ''
 }
 
 function salvarTplForm() {
   if (!tplNome.value.trim()) { uiStore.mostrarToast('Informe o nome do template.', 'error'); return }
   if (!tplItens.value.length) { uiStore.mostrarToast('Adicione pelo menos um alimento.', 'error'); return }
-  const template = {
+  trackerStore.adicionarTemplate({
     id:    `tpl:${Date.now()}`,
     nome:  tplNome.value.trim(),
     itens: [...tplItens.value],
-  }
-  trackerStore.adicionarTemplate(template)
+  })
   uiStore.mostrarToast('Refeição completa salva.', 'success')
   fecharTplForm()
 }
@@ -644,8 +553,16 @@ function aplicarTemplate(tpl) {
   tplDestinos[tpl.id] = ''
 }
 
-function excluirTemplate(id) {
-  if (!confirm('Excluir este template?')) return
-  trackerStore.removerTemplate(id)
+async function excluirTemplate(tpl) {
+  const ok = await uiStore.abrirConfirmacao({
+    titulo: `Excluir template "${tpl.nome}"?`,
+    mensagem: 'Os alimentos já registrados em dias anteriores não serão afetados.',
+    confirmarLabel: 'Sim, excluir',
+    cancelarLabel: 'Voltar',
+    destrutivo: true,
+  })
+  if (!ok) return
+  trackerStore.removerTemplate(tpl.id)
+  uiStore.mostrarToast(`Template "${tpl.nome}" excluído.`, 'info')
 }
 </script>

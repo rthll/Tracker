@@ -60,6 +60,11 @@ function targetBarWidth() {
 
 function animateFill(width) {
   if (!fillRef.value) return
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (reduced) {
+    fillRef.value.setAttribute('width', String(width))
+    return
+  }
   animate(fillRef.value, { width: [0, width] }, { duration: 0.7, easing: [0.25, 0, 0, 1] })
 }
 
