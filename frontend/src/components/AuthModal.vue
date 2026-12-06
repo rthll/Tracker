@@ -32,6 +32,7 @@
         <button class="btn btn-primary" id="btnLogin" type="button" :disabled="loadingLogin" @click="loginUsuario">Entrar</button>
         <button class="btn btn-outline-secondary" id="btnRegister" type="button" :disabled="loadingRegister" @click="acaoCadastro">{{ cadastroCodigoSolicitado ? 'Confirmar cadastro' : 'Criar conta' }}</button>
         <button class="btn btn-link auth-link-action" id="btnResetPassword" type="button" :disabled="loadingReset" @click="resetarSenhaUsuario">Esqueci minha senha</button>
+        <button v-if="uiStore.podeInstalarApp" class="btn btn-link auth-link-action" type="button" @click="uiStore.instalarApp()">Instalar aplicativo</button>
       </div>
     </div>
   </section>
@@ -41,8 +42,10 @@
 import { ref, computed, watch } from 'vue'
 import { api } from '../composables/api.js'
 import { useAuthStore } from '../stores/auth.js'
+import { useUIStore } from '../stores/ui.js'
 
 const authStore = useAuthStore()
+const uiStore   = useUIStore()
 
 const email    = ref('')
 const password = ref('')

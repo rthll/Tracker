@@ -13,6 +13,36 @@ export const useUIStore = defineStore('ui', () => {
   const preselectedFoodId  = ref(null)
   const focusBuscaPendente = ref(false)
 
+  // ── PWA install ──────────────────────────────────────────────────────────────
+  const pwaInstallPrompt = ref(null)
+  const isAppInstalled   = ref(false)
+  const isIOS            = ref(false)
+
+  const podeInstalarApp = computed(() =>
+    !isAppInstalled.value && (pwaInstallPrompt.value !== null || isIOS.value)
+  )
+
+  async function instalarApp() {
+    const promptEvent = pwaInstallPrompt.value
+    if (promptEvent) {
+      pwaInstallPrompt.value = null
+      try {
+        await promptEvent.prompt()
+        const { outcome } = await promptEvent.userChoice
+        if (outcome === 'accepted') {
+          isAppInstalled.value = true
+          mostrarToast('Aplicativo instalado!', 'success')
+        }
+      } catch (err) {
+        console.warn('[pwa] Falha ao abrir prompt de instalação:', err)
+      }
+      return
+    }
+    if (isIOS.value) {
+      mostrarToast('No iPhone/iPad, toque em Compartilhar e depois em "Adicionar à Tela de Início".', 'info', 7000)
+    }
+  }
+
   // ── Theme ────────────────────────────────────────────────────────────────────
   const temaAtual = ref(localStorage.getItem(THEME_KEY) || 'auto')
 
@@ -38,12 +68,12 @@ export const useUIStore = defineStore('ui', () => {
       window.location.hash = pagina
   }
 
-  function mostrarToast(mensagem, tipo = 'info') {
+  function mostrarToast(mensagem, tipo = 'info', duracao = 3500) {
     const id = Date.now() + Math.random()
     toasts.value.push({ id, mensagem, tipo })
     setTimeout(() => {
       toasts.value = toasts.value.filter(t => t.id !== id)
-    }, 3500)
+    }, duracao)
   }
 
   function setAuthStatus(mensagem, tipo = '') {
@@ -51,5 +81,10 @@ export const useUIStore = defineStore('ui', () => {
     authStatusTipo.value = tipo
   }
 
-  return { paginaAtual, toasts, contaModalAberta, authStatus, authStatusTipo, preselectedFoodId, focusBuscaPendente, navegarPara, mostrarToast, setAuthStatus, temaAtual, isDarkMode, toggleTema }
+  return {
+    paginaAtual, toasts, contaModalAberta, authStatus, authStatusTipo,
+    preselectedFoodId, focusBuscaPendente,
+    pwaInstallPrompt, isAppInstalled, isIOS, podeInstalarApp, instalarApp,
+    navegarPara, mostrarToast, setAuthStatus, temaAtual, isDarkMode, toggleTema,
+  }
 })

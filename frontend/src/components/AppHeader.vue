@@ -33,6 +33,17 @@
       <button class="btn btn-link user-account-btn" id="btnConta" type="button" aria-label="Minha conta" @click="uiStore.contaModalAberta = true">
         <span id="usuarioLogado">{{ nomeUsuario }}</span>
       </button>
+      <button
+        v-if="uiStore.podeInstalarApp"
+        class="btn-install-pwa"
+        type="button"
+        aria-label="Instalar aplicativo"
+        title="Instalar app"
+        @click="uiStore.instalarApp()"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Instalar</span>
+      </button>
       <button class="btn-theme-toggle" type="button" :aria-label="uiStore.isDarkMode ? 'Alternar para modo claro' : 'Alternar para modo escuro'" @click="uiStore.toggleTema()">
         <!-- Moon: shown in light mode (click to go dark) -->
         <svg v-if="!uiStore.isDarkMode" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>

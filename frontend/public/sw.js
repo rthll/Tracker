@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const SHELL_CACHE   = `tracker-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `tracker-runtime-${CACHE_VERSION}`;
 
@@ -30,9 +30,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // API — sempre rede, nunca cachear
+  // API e manifest — sempre rede, nunca cachear no SW
   if (url.pathname.startsWith('/api/')) return;
+  if (url.origin === self.location.origin && url.pathname === '/manifest.json') return;
 
   // Dados TACO e outros assets em /data/ — cache-first (imutáveis)
   if (url.origin === self.location.origin && url.pathname.startsWith('/data/')) {

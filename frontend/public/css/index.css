@@ -3708,6 +3708,51 @@ details.refeicao-card[open] .refeicao-chevron {
   border-color: var(--input-border);
 }
 
+/* ── Botão instalar PWA (header) ── */
+.btn-install-pwa {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-install-pwa:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html.dark .btn-install-pwa {
+  border-color: #34d399;
+  color: #34d399;
+}
+
+html.dark .btn-install-pwa:hover {
+  background: #34d399;
+  color: #0F172A;
+}
+
+@media (max-width: 480px) {
+  .btn-install-pwa {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .btn-install-pwa span {
+    display: none;
+  }
+}
+
 /* ── Botão de conta no header ── */
 .user-account-btn {
   display: flex;
