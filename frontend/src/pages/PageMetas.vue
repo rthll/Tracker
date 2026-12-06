@@ -66,16 +66,15 @@ watch(() => trackerStore.metasDiarias, (m) => { form.value = { ...m } }, { immed
 
 const metas = computed(() => trackerStore.metasDiarias)
 
-const totais = computed(() => {
-  const dia = trackerStore.refeicoesPorData[trackerStore.dataAtual] || {}
-  return Object.values(dia).flat().reduce((acc, item) => {
+const totais = computed(() =>
+  trackerStore.getItensDoDia(trackerStore.dataAtual).reduce((acc, item) => {
     acc.carboidratos += Number(item.carboidratos) || 0
     acc.proteinas    += Number(item.proteinas)    || 0
     acc.gorduras     += Number(item.gorduras)     || 0
     acc.calorias     += Number(item.calorias)     || 0
     return acc
   }, { carboidratos: 0, proteinas: 0, gorduras: 0, calorias: 0 })
-})
+)
 
 const macros = [
   { chave: 'carboidratos', nome: 'Carboidratos', unidade: 'g',    color: '#2563eb'        },

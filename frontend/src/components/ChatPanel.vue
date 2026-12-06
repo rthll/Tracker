@@ -138,8 +138,8 @@ async function selecionarConversa(id) {
 async function novaConversa() {
   loadingNew.value = true
   try {
-    await chatStore.criarConversa()
-    mobileView.value = 'chat'
+    const conv = await chatStore.criarConversa()
+    if (conv) mobileView.value = 'chat'
   } finally {
     loadingNew.value = false
   }

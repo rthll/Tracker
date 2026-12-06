@@ -9,6 +9,18 @@ export function dataLocalISO(d = new Date()) {
   return `${ano}-${mes}-${dia}`
 }
 
+export function isDataISOValida(dataISO) {
+  const s = String(dataISO || '')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const [ano, mes, dia] = s.split('-').map(Number)
+  const d = new Date(Date.UTC(ano, mes - 1, dia))
+  return (
+    d.getUTCFullYear() === ano &&
+    d.getUTCMonth() === mes - 1 &&
+    d.getUTCDate() === dia
+  )
+}
+
 export function somarDias(dataISO, delta) {
   const [ano, mes, dia] = String(dataISO).split('-').map(Number)
   const d = new Date(ano, mes - 1, dia)

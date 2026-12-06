@@ -53,7 +53,16 @@ function sanitizeStringArray(value, maxItems) {
 
 export function assertValidDate(date) {
   const value = String(date || "");
-  if (!DATE_REGEX.test(value) || Number.isNaN(Date.parse(value))) {
+  if (!DATE_REGEX.test(value)) {
+    throw createHttpError("Data invalida. Use o formato YYYY-MM-DD.", 400);
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year
+    || parsed.getUTCMonth() !== month - 1
+    || parsed.getUTCDate() !== day
+  ) {
     throw createHttpError("Data invalida. Use o formato YYYY-MM-DD.", 400);
   }
   return value;

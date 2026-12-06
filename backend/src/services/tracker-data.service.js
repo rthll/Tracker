@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { db, fieldValue } from "../config/firebase-admin.js";
+
+const DAYS_READ_CONCURRENCY = 20;
 
 function getUserStateRef(userId) {
   return db.doc(`users/${userId}/tracker/state`);
@@ -36,8 +39,12 @@ function getBmrRef(userId) {
   return db.doc(`users/${userId}/bmr/profile`);
 }
 
-function getSafeDocId(id) {
-  return String(id || crypto.randomUUID()).replace(/\//g, "_");
+export function getSafeDocId(id) {
+  const raw = String(id || "").trim().replace(/\//g, "_");
+  if (!raw || raw === "." || raw === ".." || /^__.*__$/.test(raw)) {
+    return randomUUID();
+  }
+  return raw;
 }
 
 function getEmptyMeals() {
@@ -74,7 +81,7 @@ function getDayEntries(dayMeals) {
     Array.isArray(entries)
       ? entries.map((entry, index) => ({
         ...entry,
-        id: entry.id || getSafeDocId(`entry:${Date.now()}-${index}`),
+        id: entry.id || `entry:${getSafeDocId(refeicaoId)}:${randomUUID()}`,
         refeicaoId,
         order: index
       }))
@@ -165,35 +172,38 @@ async function loadStructuredState(userId) {
   ]);
 
   const refeicoesPorData = {};
-  await Promise.all(daysSnapshot.docs.map(async (dayDocument) => {
-    const entriesSnapshot = await getEntriesRef(userId, dayDocument.id).get();
-    const dayMeals = getEmptyMeals();
+  for (let i = 0; i < daysSnapshot.docs.length; i += DAYS_READ_CONCURRENCY) {
+    const chunk = daysSnapshot.docs.slice(i, i + DAYS_READ_CONCURRENCY);
+    await Promise.all(chunk.map(async (dayDocument) => {
+      const entriesSnapshot = await getEntriesRef(userId, dayDocument.id).get();
+      const dayMeals = getEmptyMeals();
 
-    entriesSnapshot.docs
-      .map((entryDocument) => ({
-        documentId: entryDocument.id,
-        ...entryDocument.data()
-      }))
-      .sort((a, b) => (a.order || 0) - (b.order || 0))
-      .forEach((entry) => {
-        const refeicaoId = entry.refeicaoId || "almoco";
-        if (!dayMeals[refeicaoId]) {
-          dayMeals[refeicaoId] = [];
-        }
-        dayMeals[refeicaoId].push({
-          id: entry.id || entry.documentId,
-          alimentoId: entry.alimentoId || null,
-          nome: entry.nome || "",
-          quantidade: getNumericValue(entry.quantidade),
-          carboidratos: getNumericValue(entry.carboidratos),
-          proteinas: getNumericValue(entry.proteinas),
-          gorduras: getNumericValue(entry.gorduras),
-          calorias: getNumericValue(entry.calorias)
+      entriesSnapshot.docs
+        .map((entryDocument) => ({
+          documentId: entryDocument.id,
+          ...entryDocument.data()
+        }))
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .forEach((entry) => {
+          const refeicaoId = entry.refeicaoId || "almoco";
+          if (!dayMeals[refeicaoId]) {
+            dayMeals[refeicaoId] = [];
+          }
+          dayMeals[refeicaoId].push({
+            id: entry.id || entry.documentId,
+            alimentoId: entry.alimentoId || null,
+            nome: entry.nome || "",
+            quantidade: getNumericValue(entry.quantidade),
+            carboidratos: getNumericValue(entry.carboidratos),
+            proteinas: getNumericValue(entry.proteinas),
+            gorduras: getNumericValue(entry.gorduras),
+            calorias: getNumericValue(entry.calorias)
+          });
         });
-      });
 
-    refeicoesPorData[dayDocument.id] = dayMeals;
-  }));
+      refeicoesPorData[dayDocument.id] = dayMeals;
+    }));
+  }
 
   const hasStructuredData = goalsSnapshot.exists
     || bmrSnapshot.exists
@@ -331,7 +341,8 @@ export async function setDay(userId, date, dayMeals) {
     return;
   }
 
-  await getDayRef(userId, date).set(getDaySummary(date, dayMeals), { merge: true });
+  // Sobrescreve o resumo completo para limpar chaves antigas em mealTotals apos excluir tipos de refeicao
+  await getDayRef(userId, date).set(getDaySummary(date, dayMeals));
 
   const entries = getDayEntries(dayMeals);
   await syncCollection(

@@ -2,7 +2,11 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
 function normText(texto) {
-  return String(texto || '').trim().toLocaleLowerCase('pt-BR')
+  return String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLocaleLowerCase('pt-BR')
 }
 
 export const useFoodStore = defineStore('food', () => {

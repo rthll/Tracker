@@ -8,7 +8,7 @@
       :disabled="quantidadeOntem === 0"
       @click="repetirRefeicao"
       type="button">
-      {{ quantidadeOntem > 0 ? `Repetir refeições anteriores (${quantidadeOntem})` : 'Adicionar refeição completa' }}
+      {{ quantidadeOntem > 0 ? `Repetir refeições anteriores (${quantidadeOntem})` : 'Repetir refeições anteriores' }}
     </button>
   </div>
 
@@ -50,8 +50,8 @@
           >{{ cat.label }}</button>
         </div>
         <p class="field-hint">
-          {{ editSearch.alimentoSelecionado.value
-            ? `${editSearch.alimentoSelecionado.value.nome} — C ${fmt(editSearch.alimentoSelecionado.value.carboidratos)}g | P ${fmt(editSearch.alimentoSelecionado.value.proteinas)}g | G ${fmt(editSearch.alimentoSelecionado.value.gorduras)}g | ${fmt(editSearch.alimentoSelecionado.value.calorias)} kcal/100g`
+          {{ alimentoEdicaoAtivo
+            ? `${alimentoEdicaoAtivo.nome} — C ${fmt(alimentoEdicaoAtivo.carboidratos)}g | P ${fmt(alimentoEdicaoAtivo.proteinas)}g | G ${fmt(alimentoEdicaoAtivo.gorduras)}g | ${fmt(alimentoEdicaoAtivo.calorias)} kcal/100g${alimentoEdicaoAtivo._removido ? ' (alimento removido da biblioteca)' : ''}`
             : 'Selecione um alimento cadastrado para salvar a edição.' }}
         </p>
       </div>
@@ -227,35 +227,13 @@
           <input type="text" v-model="tplNome" class="form-control" placeholder="Ex.: Café da manhã habitual">
         </div>
         <div class="field-group span-12">
-          <label class="form-label">Buscar alimento</label>
-          <div class="food-search-wrapper" ref="tplSearchWrapperRef">
-            <input
-              type="text"
-              class="form-control"
-              autocomplete="off"
-              placeholder="Digite para buscar um alimento"
-              :value="tplSearch.termo.value"
-              @input="e => tplSearch.buscar(e.target.value)"
-            >
-            <div v-if="tplSearch.painelAberto.value" class="food-search-panel">
-              <div
-                v-for="alimento in tplSearch.resultados.value"
-                :key="alimento.id"
-                class="food-search-option"
-                @mousedown.prevent="tplSearch.selecionar(alimento)"
-              >
-                <div class="food-search-option-top">
-                  <span class="food-search-option-name">{{ alimento.nome }}</span>
-                  <span :class="alimento.personalizado ? 'food-origin-badge personal' : 'food-origin-badge taco'">
-                    {{ alimento.personalizado ? 'Personal' : 'TACO' }}
-                  </span>
-                </div>
-                <span class="food-search-option-macros">
-                  C {{ fmt(alimento.carboidratos) }}g | P {{ fmt(alimento.proteinas) }}g | G {{ fmt(alimento.gorduras) }}g | {{ fmt(alimento.calorias) }} kcal/100g
-                </span>
-              </div>
-            </div>
-          </div>
+          <label for="tplBuscaAlimento" class="form-label">Buscar alimento</label>
+          <FoodSearchDropdown
+            :food-search="tplSearch"
+            input-id="tplBuscaAlimento"
+            placeholder="Digite para buscar um alimento"
+            @selecionar="tplSearch.selecionar"
+          />
         </div>
         <div class="field-group span-8 span-md-6">
           <label class="form-label">Quantidade (g)</label>
@@ -288,7 +266,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick } from 'vue'
+import { ref, reactive, computed, watch, nextTick } from 'vue'
 import { useTrackerStore } from '../stores/tracker.js'
 import { useUIStore } from '../stores/ui.js'
 import { useFoodStore } from '../stores/food.js'
@@ -307,13 +285,29 @@ const tplSearch  = useFoodSearch()
 
 // ── Edit panel state ───────────────────────────────────────────────────────────
 const edicaoAberta   = ref(false)
+const edicaoData     = ref('')      // original date when edit started
+const edicaoItemId   = ref(null)    // original entry id (protects against index shift)
 const edicaoOrigRef  = ref('')      // meal type id (origin)
 const edicaoIndex    = ref(-1)
-const edicaoDestRef  = ref('')      // meal type id (destination — may differ)
-const edicaoQtd      = ref(0)
-const editPanelRef        = ref(null)
-const editSearchWrapperRef = ref(null)
-const editQtdRef          = ref(null)
+const edicaoDestRef          = ref('')      // meal type id (destination — may differ)
+const edicaoQtd              = ref(0)
+const edicaoAlimentoFallback = ref(null)    // snapshot por 100g se alimento original foi excluído
+const editPanelRef           = ref(null)
+const editSearchWrapperRef   = ref(null)
+const editQtdRef             = ref(null)
+
+const alimentoEdicaoAtivo = computed(() => {
+  if (editSearch.alimentoSelecionado.value) return editSearch.alimentoSelecionado.value
+  const fb = edicaoAlimentoFallback.value
+  if (fb && foodStore.normText(editSearch.termo.value) === foodStore.normText(fb.nome)) {
+    return fb
+  }
+  return null
+})
+
+watch(() => trackerStore.dataAtual, () => {
+  if (edicaoAberta.value) cancelarEdicao()
+})
 
 // ── Templates state ────────────────────────────────────────────────────────────
 const tplFormAberto      = ref(false)
@@ -321,7 +315,6 @@ const tplNome            = ref('')
 const tplQtd             = ref(0)
 const tplItens           = ref([])
 const tplDestinos        = reactive({})
-const tplSearchWrapperRef = ref(null)
 
 // ── Computed ───────────────────────────────────────────────────────────────────
 const tiposRefeicao   = computed(() => trackerStore.tiposRefeicao)
@@ -359,8 +352,7 @@ const quantidadeOntem = computed(() => {
   const data = trackerStore.dataAtual
   if (!data) return 0
   const ontem = somarDias(data, -1)
-  const refOntem = trackerStore.refeicoesPorData[ontem] || {}
-  return Object.values(refOntem).flat().length
+  return trackerStore.getQuantidadeItensDia(ontem)
 })
 
 function fmt(v) { return String(Math.round(Number(v) || 0)) }
@@ -368,23 +360,34 @@ function fmt(v) { return String(Math.round(Number(v) || 0)) }
 // ── Meal operations ────────────────────────────────────────────────────────────
 
 function iniciarEdicao(refeicaoId, index) {
-  const item = trackerStore.getItemRefeicao(trackerStore.dataAtual, refeicaoId, index)
+  const data = trackerStore.dataAtual
+  const item = trackerStore.getItemRefeicao(data, refeicaoId, index)
   if (!item) return
+  edicaoData.value    = data
+  edicaoItemId.value  = item.id || null
   edicaoOrigRef.value = refeicaoId
   edicaoIndex.value   = index
   edicaoDestRef.value = refeicaoId
   edicaoQtd.value     = item.quantidade
   edicaoAberta.value  = true
-  // Pre-fill food search
-  if (item.alimentoId) {
-    const alimento = foodStore.getAlimentoPorId(item.alimentoId)
-    if (alimento) {
-      editSearch.selecionar(alimento)
-    } else {
-      editSearch.buscar(item.nome, true)
-    }
+  // Pre-fill food search (com fallback por 100g se o alimento personalizado foi removido)
+  edicaoAlimentoFallback.value = null
+  const alimento = item.alimentoId ? foodStore.getAlimentoPorId(item.alimentoId) : null
+  if (alimento) {
+    editSearch.selecionar(alimento)
   } else {
-    editSearch.buscar(item.nome, true)
+    const fator = item.quantidade > 0 ? 100 / item.quantidade : 0
+    edicaoAlimentoFallback.value = {
+      id: item.alimentoId || null,
+      nome: item.nome,
+      carboidratos: (Number(item.carboidratos) || 0) * fator,
+      proteinas:    (Number(item.proteinas)    || 0) * fator,
+      gorduras:     (Number(item.gorduras)     || 0) * fator,
+      calorias:     (Number(item.calorias)     || 0) * fator,
+      _removido:    true,
+    }
+    editSearch.limpar()
+    editSearch.termo.value = item.nome
   }
   nextTick(() => {
     if (editPanelRef.value) {
@@ -395,7 +398,7 @@ function iniciarEdicao(refeicaoId, index) {
 }
 
 function salvarEdicao() {
-  const alimento = editSearch.alimentoSelecionado.value
+  const alimento = alimentoEdicaoAtivo.value
   if (!alimento) {
     uiStore.mostrarToast('Selecione um alimento antes de salvar.', 'error')
     return
@@ -404,9 +407,20 @@ function salvarEdicao() {
     uiStore.mostrarToast('Informe uma quantidade válida.', 'error')
     return
   }
+  const dataAlvo = edicaoData.value || trackerStore.dataAtual
+  const listaOrig = trackerStore.getRefeicoesDoDia(dataAlvo)[edicaoOrigRef.value] || []
+  const idxAtual = edicaoItemId.value
+    ? listaOrig.findIndex(i => i.id === edicaoItemId.value)
+    : edicaoIndex.value
+  if (idxAtual < 0 || idxAtual >= listaOrig.length) {
+    uiStore.mostrarToast('O registro em edição não foi encontrado.', 'error')
+    cancelarEdicao()
+    return
+  }
+
   const f = edicaoQtd.value / 100
   const itemAtualizado = {
-    id:           trackerStore.getItemRefeicao(trackerStore.dataAtual, edicaoOrigRef.value, edicaoIndex.value)?.id,
+    id:           listaOrig[idxAtual]?.id,
     alimentoId:   alimento.id,
     nome:         alimento.nome,
     quantidade:   edicaoQtd.value,
@@ -415,24 +429,33 @@ function salvarEdicao() {
     gorduras:     alimento.gorduras     * f,
     calorias:     alimento.calorias     * f,
   }
-  trackerStore.atualizarItemRefeicao(
-    trackerStore.dataAtual,
+  const atualizado = trackerStore.atualizarItemRefeicao(
+    dataAlvo,
     edicaoOrigRef.value,
-    edicaoIndex.value,
+    idxAtual,
     edicaoDestRef.value,
     itemAtualizado
   )
-  trackerStore.registrarHistoricoAlimento(alimento.id, false)
+  if (!atualizado) {
+    uiStore.mostrarToast('Não foi possível atualizar o registro.', 'error')
+    return
+  }
+  if (!alimento._removido && alimento.id) {
+    trackerStore.registrarHistoricoAlimento(alimento.id, true)
+  }
   uiStore.mostrarToast('Registro atualizado.', 'success')
   cancelarEdicao()
 }
 
 function cancelarEdicao() {
-  edicaoAberta.value  = false
-  edicaoOrigRef.value = ''
-  edicaoIndex.value   = -1
-  edicaoDestRef.value = ''
-  edicaoQtd.value     = 0
+  edicaoAberta.value           = false
+  edicaoData.value             = ''
+  edicaoItemId.value           = null
+  edicaoOrigRef.value          = ''
+  edicaoIndex.value            = -1
+  edicaoDestRef.value          = ''
+  edicaoQtd.value              = 0
+  edicaoAlimentoFallback.value = null
   editSearch.limpar()
 }
 
@@ -445,7 +468,14 @@ function removerItem(refeicaoId, index) {
 }
 
 function removerTipo(id) {
-  if (!confirm('Excluir esta refeição e todos os seus itens do dia?')) return
+  if (tiposRefeicao.value.length <= 1) {
+    uiStore.mostrarToast('É necessário manter pelo menos uma refeição.', 'error')
+    return
+  }
+  if (!confirm('Excluir esta refeição e todos os seus itens em todos os dias?')) return
+  if (edicaoAberta.value && (edicaoOrigRef.value === id || edicaoDestRef.value === id)) {
+    cancelarEdicao()
+  }
   trackerStore.removerTipoRefeicao(id)
 }
 
@@ -552,7 +582,10 @@ function salvarTemplate(refeicaoId) {
 function repetirRefeicao() {
   const data = trackerStore.dataAtual
   const ontem = somarDias(data, -1)
-  trackerStore.repetirRefeicao(ontem, data)
+  const copiados = trackerStore.repetirRefeicao(ontem, data)
+  if (copiados > 0) {
+    uiStore.mostrarToast(`${copiados} ${copiados === 1 ? 'item repetido' : 'itens repetidos'} do dia anterior.`, 'success')
+  }
 }
 
 // ── Template operations ────────────────────────────────────────────────────────
@@ -605,7 +638,8 @@ function salvarTplForm() {
 function aplicarTemplate(tpl) {
   const refeicaoId = tplDestinos[tpl.id]
   if (!refeicaoId) { uiStore.mostrarToast('Selecione a refeição de destino.', 'error'); return }
-  trackerStore.aplicarTemplateNoDia(tpl.itens, refeicaoId, trackerStore.dataAtual)
+  const ok = trackerStore.aplicarTemplateNoDia(tpl.itens, refeicaoId, trackerStore.dataAtual)
+  if (!ok) { uiStore.mostrarToast('Não foi possível aplicar o template.', 'error'); return }
   uiStore.mostrarToast(`Template "${tpl.nome}" aplicado.`, 'success')
   tplDestinos[tpl.id] = ''
 }

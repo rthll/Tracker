@@ -2,6 +2,14 @@ import { db } from "../config/firebase-admin.js";
 
 const HISTORY_LIMIT = 20;
 const CONVERSATIONS_LIMIT = 30;
+const N8N_TIMEOUT_MS = 12_000;
+
+function createExposedError(message, statusCode) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  err.expose = true;
+  return err;
+}
 
 function chatsRef(userId) {
   return db.collection(`users/${userId}/chats`);
@@ -55,9 +63,10 @@ export async function sendMessage(userId, chatId, content, n8nWebhookUrl) {
   if (!chatSnap.exists) throw notFound("Conversa não encontrada.");
 
   const msgs = messagesRef(userId, chatId);
-  const now = new Date().toISOString();
+  const userTimeMs = Date.now();
+  const userNow = new Date(userTimeMs).toISOString();
 
-  // Fetch recent history before saving the new message
+  // Fetch recent history before calling the agent
   const historySnap = await msgs
     .orderBy("createdAt", "desc")
     .limit(HISTORY_LIMIT)
@@ -68,39 +77,47 @@ export async function sendMessage(userId, chatId, content, n8nWebhookUrl) {
     .reverse()
     .map((m) => ({ role: m.role, content: m.content }));
 
-  // Persist user message
-  const userMsgRef = msgs.doc();
-  await userMsgRef.set({ role: "user", content, createdAt: now });
-
-  // Call N8N
+  // Call N8N before persisting so errors/timeouts do not pollute Firestore history
   let responseContent;
   try {
     const n8nRes = await fetch(n8nWebhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, conversationId: chatId, message: content, history }),
+      signal: AbortSignal.timeout(N8N_TIMEOUT_MS),
     });
     if (!n8nRes.ok) throw new Error(`N8N status ${n8nRes.status}`);
     const data = await n8nRes.json();
-    responseContent = data.response || "Sem resposta do agente.";
+    const payload = Array.isArray(data) ? data[0] : data;
+    const text = typeof payload?.response === "string" ? payload.response.trim() : "";
+    if (!text) throw new Error("N8N returned empty response");
+    responseContent = text;
   } catch (err) {
     console.error("[chat] N8N error:", err.message);
-    responseContent = "Não foi possível obter resposta do agente no momento. Tente novamente.";
+    if (err.name === "TimeoutError" || err.name === "AbortError") {
+      throw createExposedError("O agente demorou muito para responder. Tente novamente.", 504);
+    }
+    throw createExposedError("Não foi possível obter resposta do agente no momento. Tente novamente.", 502);
   }
 
-  // Persist assistant message
-  const assistantNow = new Date().toISOString();
+  // Persist user + assistant messages and metadata atomically
+  const assistantTimeMs = Math.max(Date.now(), userTimeMs + 1);
+  const assistantNow = new Date(assistantTimeMs).toISOString();
+  const userMsgRef = msgs.doc();
   const assistantMsgRef = msgs.doc();
   const assistantMsg = { role: "assistant", content: responseContent, createdAt: assistantNow };
-  await assistantMsgRef.set(assistantMsg);
 
-  // Update conversation metadata
   const chatData = chatSnap.data();
   const update = { updatedAt: assistantNow };
   if (chatData.title === "Nova conversa") {
     update.title = content.trim().slice(0, 50) + (content.length > 50 ? "…" : "");
   }
-  await ref.update(update);
+
+  const batch = db.batch();
+  batch.set(userMsgRef, { role: "user", content, createdAt: userNow });
+  batch.set(assistantMsgRef, assistantMsg);
+  batch.update(ref, update);
+  await batch.commit();
 
   return { id: assistantMsgRef.id, ...assistantMsg };
 }

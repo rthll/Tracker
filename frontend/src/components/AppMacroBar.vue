@@ -38,7 +38,7 @@ const fillRef = ref(null)
 
 const fillColor = computed(() => {
   if (!props.target) return 'var(--primary)'
-  if (props.value > props.target * 1.1) return 'var(--danger)'
+  if (props.value >= props.target * 1.1) return 'var(--danger)'
   if (props.value >= props.target * 0.95) return 'var(--success)'
   return props.color
 })
@@ -53,8 +53,8 @@ const pctClass = computed(() => {
 function fmtNum(v) { return String(Math.round(Number(v) || 0)) }
 
 function targetBarWidth() {
-  if (!props.target) return BAR_W
-  const pct = Math.min(props.value / props.target, 1.15)
+  if (!props.target) return 0
+  const pct = Math.min(Math.max(props.value, 0) / props.target, 1.15)
   return Math.round(pct * BAR_W)
 }
 
@@ -64,5 +64,5 @@ function animateFill(width) {
 }
 
 onMounted(() => animateFill(targetBarWidth()))
-watch(() => props.value, () => animateFill(targetBarWidth()))
+watch([() => props.value, () => props.target], () => animateFill(targetBarWidth()))
 </script>

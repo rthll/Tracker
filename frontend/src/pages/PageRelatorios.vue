@@ -72,7 +72,7 @@
         <div class="report-header">
           <div class="report-title-block">
             <h2>Relatório de Macronutrientes</h2>
-            <p>{{ relatorio.datas.length > 0 ? `${relatorio.datas[0]} até ${relatorio.datas[relatorio.datas.length - 1]}` : '' }} — {{ relatorio.totalDias }} dia(s)</p>
+            <p>{{ periodoHeaderTexto }} — {{ relatorio.totalDias }} {{ relatorio.totalDias === 1 ? 'dia' : 'dias' }}</p>
           </div>
           <p class="report-generated">Gerado em {{ new Date(relatorio.geradoEm).toLocaleString('pt-BR') }}</p>
         </div>
@@ -297,7 +297,19 @@ function removerDataPontual(d) {
   datasPontuais.value = datasPontuais.value.filter(x => x !== d)
 }
 
+const periodoHeaderTexto = computed(() => {
+  const datas = relatorio.value?.datas || []
+  if (!datas.length) return ''
+  const ini = datas[0]
+  const fim = datas[datas.length - 1]
+  return ini === fim ? ini : `${ini} até ${fim}`
+})
+
 function gerarRelatorio() {
+  if (!datasRelatorio.value.length) {
+    uiStore.mostrarToast('Adicione pelo menos uma data para gerar o relatório.', 'error')
+    return
+  }
   relatorio.value = trackerStore.gerarRelatorio(datasRelatorio.value)
 }
 

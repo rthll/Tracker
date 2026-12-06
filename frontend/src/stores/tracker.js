@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../composables/api.js'
-import { dataLocalISO } from '../composables/datas.js'
+import { dataLocalISO, isDataISOValida } from '../composables/datas.js'
 import { useAuthStore } from './auth.js'
 import { useFoodStore } from './food.js'
+import { useUIStore } from './ui.js'
 
 const STORAGE_KEY_BASE = 'trackerMacronutrientes:v1'
 
@@ -74,12 +75,17 @@ function calcularPerfilTmb(p) {
   return { resultado, macros: { proteinas, gorduras, carboidratos } }
 }
 
+export function calcularAderenciaPercentual(percentualMeta) {
+  const pct = Number(percentualMeta) || 0
+  return Math.max(0, 100 - Math.abs(pct - 100))
+}
+
 function normalizarMetas(m) {
   return {
-    carboidratos: valNum(m?.carboidratos),
-    proteinas:    valNum(m?.proteinas),
-    gorduras:     valNum(m?.gorduras),
-    calorias:     valNum(m?.calorias),
+    carboidratos: Math.max(0, valNum(m?.carboidratos)),
+    proteinas:    Math.max(0, valNum(m?.proteinas)),
+    gorduras:     Math.max(0, valNum(m?.gorduras)),
+    calorias:     Math.max(0, valNum(m?.calorias)),
   }
 }
 
@@ -121,11 +127,11 @@ function normalizarAlimentoPersonalizado(a) {
   return {
     id, personalizado: true, origem: 'Personalizado',
     nome:         String(a.nome || '').trim(),
-    carboidratos: valNum(a.carboidratos),
-    proteinas:    valNum(a.proteinas),
-    gorduras:     valNum(a.gorduras),
-    calorias:     valNum(a.calorias),
-    fibra:        valNum(a.fibra),
+    carboidratos: Math.max(0, valNum(a.carboidratos)),
+    proteinas:    Math.max(0, valNum(a.proteinas)),
+    gorduras:     Math.max(0, valNum(a.gorduras)),
+    calorias:     Math.max(0, valNum(a.calorias)),
+    fibra:        Math.max(0, valNum(a.fibra)),
     criadoEm:     a.criadoEm || new Date().toISOString(),
   }
 }
@@ -174,34 +180,102 @@ export const useTrackerStore = defineStore('tracker', () => {
 
   // ── Persistence ────────────────────────────────────────────────────────────
 
-  function getStorageKey() {
-    const uid = authStore.uid
-    return uid ? `${STORAGE_KEY_BASE}:user:${encodeURIComponent(uid)}` : STORAGE_KEY_BASE
+  let saveQueue = Promise.resolve()
+  let lastSyncToastAt = 0
+
+  function getStorageKey(usuarioUid = authStore.uid) {
+    return usuarioUid ? `${STORAGE_KEY_BASE}:user:${encodeURIComponent(usuarioUid)}` : STORAGE_KEY_BASE
+  }
+
+  function getPendingKey(usuarioUid = authStore.uid) {
+    return usuarioUid ? `${STORAGE_KEY_BASE}:pending:${encodeURIComponent(usuarioUid)}` : null
+  }
+
+  function hasPendingSync(usuarioUid = authStore.uid) {
+    const key = getPendingKey(usuarioUid)
+    if (!key) return false
+    try { return localStorage.getItem(key) === '1' } catch { return false }
+  }
+
+  function markPendingSync(usuarioUid = authStore.uid) {
+    const key = getPendingKey(usuarioUid)
+    if (!key) return
+    try { localStorage.setItem(key, '1') } catch {}
+  }
+
+  function clearPendingSync(usuarioUid = authStore.uid) {
+    const key = getPendingKey(usuarioUid)
+    if (!key) return
+    try { localStorage.removeItem(key) } catch {}
+  }
+
+  function limparStorageUsuario(usuarioUid = authStore.uid) {
+    try { localStorage.removeItem(getStorageKey(usuarioUid)) } catch {}
+    clearPendingSync(usuarioUid)
+  }
+
+  function notificarErroSync() {
+    const agora = Date.now()
+    if (agora - lastSyncToastAt < 10_000) return
+    lastSyncToastAt = agora
+    useUIStore().mostrarToast('Sem conexão — alterações salvas localmente.', 'error')
   }
 
   function getDadosPersistencia() {
     const food = useFoodStore()
     return {
-      tiposRefeicao:          tiposRefeicao.value.map(r => ({ ...r })),
+      tiposRefeicao:           tiposRefeicao.value.map(r => ({ ...r })),
       alimentosPersonalizados: food.alimentosPersonalizados.map(a => ({ ...a })),
-      refeicoesPorData:       JSON.parse(JSON.stringify(refeicoesPorData.value)),
-      favoritos:              [...food.favoritos],
-      historicoAlimentos:     [...food.historicoAlimentos],
-      templatesRefeicao:      templatesRefeicao.value.map(t => ({ ...t })),
-      metasDiarias:           { ...metasDiarias.value },
-      tmbPerfil:              { ...tmbPerfil.value },
+      refeicoesPorData:        JSON.parse(JSON.stringify(refeicoesPorData.value)),
+      favoritos:               [...food.favoritos],
+      historicoAlimentos:      [...food.historicoAlimentos],
+      templatesRefeicao:       templatesRefeicao.value.map(t => ({
+        ...t,
+        itens: Array.isArray(t.itens) ? t.itens.map(i => ({ ...i })) : [],
+      })),
+      metasDiarias:            { ...metasDiarias.value },
+      tmbPerfil:               { ...tmbPerfil.value, macros: { ...(tmbPerfil.value.macros || {}) } },
     }
   }
 
   function salvar(alteracao = null) {
+    const usuarioUid = authStore.uid
     const dados = getDadosPersistencia()
-    try { localStorage.setItem(getStorageKey(), JSON.stringify(dados)) } catch {}
-    if (authStore.isLoggedIn) {
-      const p = alteracao
-        ? api.applyTrackerChange(alteracao, dados)
-        : api.saveTrackerState(dados)
-      p.catch(e => console.warn('Remote save failed:', e))
+    try { localStorage.setItem(getStorageKey(usuarioUid), JSON.stringify(dados)) } catch {}
+    if (authStore.isLoggedIn && usuarioUid) {
+      const changeCopy = alteracao ? JSON.parse(JSON.stringify(alteracao)) : null
+      saveQueue = saveQueue.then(async () => {
+        if (!authStore.isLoggedIn || authStore.uid !== usuarioUid) return
+        const precisaFull = !changeCopy || hasPendingSync(usuarioUid)
+        try {
+          if (precisaFull) {
+            await api.saveTrackerState(dados)
+            clearPendingSync(usuarioUid)
+          } else {
+            await api.applyTrackerChange(changeCopy)
+          }
+        } catch (e) {
+          console.warn('Remote save failed:', e)
+          markPendingSync(usuarioUid)
+          notificarErroSync()
+        }
+      })
     }
+  }
+
+  function sincronizarPendentes() {
+    const usuarioUid = authStore.uid
+    if (!authStore.isLoggedIn || !usuarioUid || !hasPendingSync(usuarioUid)) return
+    const dados = getDadosPersistencia()
+    saveQueue = saveQueue.then(async () => {
+      if (!authStore.isLoggedIn || authStore.uid !== usuarioUid || !hasPendingSync(usuarioUid)) return
+      try {
+        await api.saveTrackerState(dados)
+        clearPendingSync(usuarioUid)
+      } catch (e) {
+        console.warn('Pending sync failed:', e)
+      }
+    })
   }
 
   // ── Init / Reset ───────────────────────────────────────────────────────────
@@ -233,20 +307,20 @@ export const useTrackerStore = defineStore('tracker', () => {
     food.loadTacoData(window.TACO_ALIMENTOS)
     resetarDadosUsuario()
 
-    let dados = dadosRemotos
-    if (!dados) {
-      try {
-        const key = usuarioUid
-          ? `${STORAGE_KEY_BASE}:user:${encodeURIComponent(usuarioUid)}`
-          : STORAGE_KEY_BASE
-        const raw = localStorage.getItem(key)
-        if (raw) dados = JSON.parse(raw)
-      } catch {}
-    }
+    let dadosLocais = null
+    try {
+      const raw = localStorage.getItem(getStorageKey(usuarioUid))
+      if (raw) dadosLocais = JSON.parse(raw)
+    } catch {}
+
+    const temPendentes = Boolean(usuarioUid && hasPendingSync(usuarioUid) && dadosLocais)
+    const dados = temPendentes ? dadosLocais : (dadosRemotos || dadosLocais)
 
     if (dados) carregarDados(dados)
-    if (dadosRemotos) {
-      try { localStorage.setItem(getStorageKey(), JSON.stringify(getDadosPersistencia())) } catch {}
+    if (temPendentes) {
+      sincronizarPendentes()
+    } else if (dadosRemotos) {
+      try { localStorage.setItem(getStorageKey(usuarioUid), JSON.stringify(getDadosPersistencia())) } catch {}
     }
   }
 
@@ -309,12 +383,13 @@ export const useTrackerStore = defineStore('tracker', () => {
   // ── Meal CRUD ──────────────────────────────────────────────────────────────
 
   function adicionarRefeicao(data, refeicaoId, item) {
-    if (!data) return
+    if (!isDataISOValida(data)) return false
     const ref = garantirRefeicoesDoDia(data)
     const id  = normalizarRefeicaoId(refeicaoId)
     if (!ref[id]) ref[id] = []
     ref[id].push(item)
     salvar({ tipo: 'day', data, refeicoesDoDia: ref })
+    return true
   }
 
   function removerItem(data, refeicaoId, index) {
@@ -334,34 +409,38 @@ export const useTrackerStore = defineStore('tracker', () => {
     const dId    = normalizarRefeicaoId(destinoId)
     if (oId === dId) return false
     const origem = ref[oId]
-    const destino = ref[dId]
-    if (!Array.isArray(origem) || !Array.isArray(destino) || index < 0 || index >= origem.length) return false
+    if (!Array.isArray(origem) || index < 0 || index >= origem.length) return false
+    if (!Array.isArray(ref[dId])) ref[dId] = []
     const [item] = origem.splice(index, 1)
-    destino.push(item)
+    ref[dId].push(item)
     salvar({ tipo: 'day', data, refeicoesDoDia: ref })
     return true
   }
 
   function atualizarItemRefeicao(data, origemId, index, destinoId, itemAtualizado) {
-    if (!data) return false
+    if (!isDataISOValida(data)) return false
     const ref   = garantirRefeicoesDoDia(data)
     const oId   = normalizarRefeicaoId(origemId)
     const dId   = normalizarRefeicaoId(destinoId)
     const orig  = ref[oId]
-    const dest  = ref[dId]
-    if (!Array.isArray(orig) || !Array.isArray(dest) || index < 0 || index >= orig.length) return false
+    if (!Array.isArray(orig) || index < 0 || index >= orig.length) return false
+    if (!Array.isArray(ref[dId])) ref[dId] = []
     const item  = normalizarItemRefeicao(itemAtualizado)
-    if (oId === dId) { orig[index] = item } else { orig.splice(index, 1); dest.push(item) }
+    if (oId === dId) { orig[index] = item } else { orig.splice(index, 1); ref[dId].push(item) }
     salvar({ tipo: 'day', data, refeicoesDoDia: ref })
     return true
   }
 
   function repetirRefeicao(dataOrigem, dataDestino) {
-    const food     = useFoodStore()
-    const refOrig  = refeicoesPorData.value[dataOrigem] || {}
-    const total    = Object.values(refOrig).flat().length
-    if (!total || !dataDestino) return 0
-    const refDest  = garantirRefeicoesDoDia(dataDestino)
+    const food    = useFoodStore()
+    if (!isDataISOValida(dataOrigem) || !isDataISOValida(dataDestino) || dataOrigem === dataDestino) return 0
+    const refOrig = refeicoesPorData.value[dataOrigem] || {}
+    const total   = tiposRefeicao.value.reduce(
+      (sum, tipo) => sum + (Array.isArray(refOrig[tipo.id]) ? refOrig[tipo.id].length : 0),
+      0
+    )
+    if (!total) return 0
+    const refDest = garantirRefeicoesDoDia(dataDestino)
     tiposRefeicao.value.forEach(tipo => {
       const copiados = (refOrig[tipo.id] || []).map(i => ({ ...i, id: criarId('entry') }))
       refDest[tipo.id] = [...(refDest[tipo.id] || []), ...copiados]
@@ -459,13 +538,27 @@ export const useTrackerStore = defineStore('tracker', () => {
     if (!nomeLimpo) return null
     const novo = { id: `refeicao:${Date.now()}`, nome: nomeLimpo }
     tiposRefeicao.value = [...tiposRefeicao.value, novo]
+    Object.values(refeicoesPorData.value).forEach(dia => {
+      if (dia && typeof dia === 'object' && !Array.isArray(dia[novo.id])) {
+        dia[novo.id] = []
+      }
+    })
     salvar()
     return novo
   }
 
   function removerTipoRefeicao(id) {
-    tiposRefeicao.value = tiposRefeicao.value.filter(r => r.id !== id)
+    if (tiposRefeicao.value.length <= 1) return false
+    const next = tiposRefeicao.value.filter(r => r.id !== id)
+    if (next.length === tiposRefeicao.value.length) return false
+    tiposRefeicao.value = next
+    Object.values(refeicoesPorData.value).forEach(dia => {
+      if (dia && typeof dia === 'object' && id in dia) {
+        delete dia[id]
+      }
+    })
     salvar()
+    return true
   }
 
   function reordenarTiposRefeicao(ordemIds) {
@@ -496,12 +589,13 @@ export const useTrackerStore = defineStore('tracker', () => {
   }
 
   function aplicarTemplateNoDia(templateItens, refeicaoId, data) {
-    if (!data || !Array.isArray(templateItens) || !templateItens.length) return
+    if (!isDataISOValida(data) || !Array.isArray(templateItens) || !templateItens.length) return false
     const ref = garantirRefeicoesDoDia(data)
     const id  = normalizarRefeicaoId(refeicaoId)
     if (!ref[id]) ref[id] = []
     templateItens.forEach(item => ref[id].push({ ...item, id: criarId('entry') }))
     salvar({ tipo: 'day', data, refeicoesDoDia: ref })
+    return true
   }
 
   // ── Reports ───────────────────────────────────────────────────────────────
@@ -532,7 +626,8 @@ export const useTrackerStore = defineStore('tracker', () => {
         totais: totaisRef, mediaCaloriasPorDia: total ? totaisRef.calorias / total : 0,
       }
     })
-    const diasOrd = [...dias].sort((a, b) => b.totais.calorias - a.totais.calorias)
+    const diasComRegistro = dias.filter(d => d.totalItens > 0)
+    const diasOrd = [...diasComRegistro].sort((a, b) => b.totais.calorias - a.totais.calorias)
 
     return {
       geradoEm:    new Date().toISOString(),
@@ -610,7 +705,7 @@ export const useTrackerStore = defineStore('tracker', () => {
       : 0
     const mm              = calcularMetricasMacros(dias, metas, total).filter(m => m.metaDiaria > 0)
     const aderencia       = mm.length
-      ? mm.reduce((s, m) => s + Math.min(m.percentualMeta, 100), 0) / mm.length
+      ? mm.reduce((s, m) => s + calcularAderenciaPercentual(m.percentualMeta), 0) / mm.length
       : 0
     return {
       diasComRegistro,
@@ -632,7 +727,7 @@ export const useTrackerStore = defineStore('tracker', () => {
     // State
     metasDiarias, refeicoesPorData, tmbPerfil, tiposRefeicao, templatesRefeicao, dataAtual,
     // Init
-    init, resetarDadosUsuario, salvar,
+    init, resetarDadosUsuario, salvar, sincronizarPendentes, limparStorageUsuario,
     // Food (via food store)
     adicionarAlimento, atualizarAlimento, removerAlimento, alternarFavorito, registrarHistoricoAlimento, criarItemRefeicao,
     // Meal CRUD

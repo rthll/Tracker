@@ -31,10 +31,17 @@ function getSignupCodeRef(email) {
   return db.doc(`signupCodes/${getEmailDocId(email)}`);
 }
 
-function createHttpError(message, statusCode) {
+function createHttpError(message, statusCode, expose = false) {
   const error = new Error(message);
   error.statusCode = statusCode;
+  if (expose) error.expose = true;
   return error;
+}
+
+function assertAuthCodeSecretConfigured() {
+  if (!env.isDevelopment && !env.hasAuthCodeSecret) {
+    throw createHttpError("Cadastro temporariamente indisponivel. AUTH_CODE_SECRET nao configurada.", 503, true);
+  }
 }
 
 async function isEmailRegistered(email) {
@@ -53,32 +60,42 @@ async function isEmailRegistered(email) {
 const CODE_REQUEST_COOLDOWN_MS = 60 * 1000;
 
 export async function requestSignupCode(emailInput) {
+  assertAuthCodeSecretConfigured();
+
   const email = normalizeEmail(emailInput);
 
   if (!isValidEmail(email)) {
     throw createHttpError("Informe um e-mail valido.", 400);
   }
 
-  // Resposta identica para e-mails ja cadastrados (evita enumeracao de contas):
-  // o dono do e-mail recebe um aviso em vez do codigo.
-  if (await isEmailRegistered(email)) {
-    await sendAccountExistsEmail(email);
-    return {
-      email,
-      expiresInMinutes: env.authCodeTtlMinutes,
-      delivered: true
-    };
-  }
-
   const codeRef = getSignupCodeRef(email);
   const existingSnapshot = await codeRef.get();
 
+  // Cooldown aplicado antes de verificar se o e-mail ja existe —
+  // evita enumeracao por 429 vs 200 e protege contas existentes contra e-mail bombing.
   if (existingSnapshot.exists) {
     const existingData = existingSnapshot.data();
     const createdAtMs = existingData.createdAt?.toMillis?.() || 0;
     if (Date.now() - createdAtMs < CODE_REQUEST_COOLDOWN_MS) {
       throw createHttpError("Aguarde um momento antes de solicitar um novo codigo.", 429);
     }
+  }
+
+  // Resposta identica para e-mails ja cadastrados (evita enumeracao de contas):
+  // o dono do e-mail recebe um aviso em vez do codigo.
+  if (await isEmailRegistered(email)) {
+    await sendAccountExistsEmail(email);
+    await codeRef.set({
+      cooldownOnly: true,
+      expiresAt: Date.now() + CODE_REQUEST_COOLDOWN_MS,
+      createdAt: fieldValue.serverTimestamp(),
+      updatedAt: fieldValue.serverTimestamp()
+    });
+    return {
+      email,
+      expiresInMinutes: env.authCodeTtlMinutes,
+      delivered: true
+    };
   }
 
   const code = createSignupCode();
@@ -103,6 +120,8 @@ export async function requestSignupCode(emailInput) {
 }
 
 export async function completeSignup({ email: emailInput, password, code }) {
+  assertAuthCodeSecretConfigured();
+
   const email = normalizeEmail(emailInput);
   const cleanCode = String(code || "").trim();
 
@@ -127,7 +146,11 @@ export async function completeSignup({ email: emailInput, password, code }) {
 
   const data = snapshot.data();
 
-  if (data?.email && data.email !== email) {
+  if (!data || data.cooldownOnly) {
+    throw createHttpError("Solicite um novo codigo de cadastro.", 400);
+  }
+
+  if (data.email && data.email !== email) {
     await codeRef.delete();
     throw createHttpError("Codigo invalido.", 400);
   }
@@ -157,11 +180,26 @@ export async function completeSignup({ email: emailInput, password, code }) {
     throw createHttpError("Este e-mail ja esta cadastrado.", 409);
   }
 
-  const user = await auth.createUser({
-    email,
-    password,
-    emailVerified: true
-  });
+  let user;
+  try {
+    user = await auth.createUser({
+      email,
+      password,
+      emailVerified: true
+    });
+  } catch (error) {
+    if (error.code === "auth/email-already-exists") {
+      await codeRef.delete();
+      throw createHttpError("Este e-mail ja esta cadastrado.", 409);
+    }
+    if (error.code === "auth/invalid-password") {
+      throw createHttpError("A senha deve ter pelo menos 6 caracteres.", 400);
+    }
+    if (error.code === "auth/invalid-email") {
+      throw createHttpError("Informe um e-mail valido.", 400);
+    }
+    throw error;
+  }
 
   await codeRef.delete();
 

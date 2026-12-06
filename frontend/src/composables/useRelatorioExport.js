@@ -54,9 +54,13 @@ function baixarBlob(blob, nome) {
 // ── CSV ────────────────────────────────────────────────────────────────────────
 
 function csvCampo(v) {
-  const s = String(v ?? '')
-  // Aspas se contiver separador, aspas ou quebra de linha.
-  if (/[";\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
+  let s = String(v ?? '')
+  // Neutraliza CSV formula injection (Excel/LibreOffice interpretam = + - @ \t \r como fórmula)
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = "'" + s
+  }
+  // Aspas se contiver separador, aspas ou quebra de linha (\r ou \n).
+  if (/[";\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
   return s
 }
 
@@ -78,7 +82,7 @@ export function exportarRelatorioCsv(relatorio) {
 
   // Seção: Consistência
   const c = relatorio.metricasConsistencia
-  L.push(linhaCsv(['=== CONSISTÊNCIA ===']))
+  L.push(linhaCsv(['[CONSISTÊNCIA]']))
   L.push(linhaCsv(['Métrica', 'Valor', '%']))
   L.push(linhaCsv(['Dias com registro', `${c.diasComRegistro} / ${relatorio.totalDias}`, ptNum(c.percentualDiasComRegistro)]))
   L.push(linhaCsv(['Refeições registradas', c.refeicoesRegistradas, `${ptNum(c.mediaRefeicoesPorDia, 1)}/dia`]))
@@ -88,7 +92,7 @@ export function exportarRelatorioCsv(relatorio) {
   L.push('')
 
   // Seção: Macronutrientes
-  L.push(linhaCsv(['=== MACRONUTRIENTES ===']))
+  L.push(linhaCsv(['[MACRONUTRIENTES]']))
   L.push(linhaCsv(['Macro', 'Total', 'Média/dia', 'Meta/dia', 'Diferença/dia', 'Aderência %', 'Dias na meta']))
   for (const m of relatorio.metricasMacros) {
     const temMeta = m.metaDiaria > 0
@@ -105,7 +109,7 @@ export function exportarRelatorioCsv(relatorio) {
   L.push('')
 
   // Seção: Refeições
-  L.push(linhaCsv(['=== REFEIÇÕES ===']))
+  L.push(linhaCsv(['[REFEIÇÕES]']))
   L.push(linhaCsv(['Refeição', 'Dias com registro', 'Itens', 'Calorias (kcal)', 'Carbs (g)', 'Proteínas (g)', 'Gorduras (g)']))
   for (const ref of relatorio.refeicoesResumo) {
     L.push(linhaCsv([
@@ -117,7 +121,7 @@ export function exportarRelatorioCsv(relatorio) {
   L.push('')
 
   // Seção: Detalhe por dia (uma linha por item)
-  L.push(linhaCsv(['=== DETALHE POR DIA ===']))
+  L.push(linhaCsv(['[DETALHE POR DIA]']))
   L.push(linhaCsv(['Data', 'Refeição', 'Alimento', 'Qtd (g)', 'Carbs (g)', 'Proteínas (g)', 'Gorduras (g)', 'Calorias (kcal)']))
   for (const dia of relatorio.dias) {
     if (dia.totalItens === 0) {

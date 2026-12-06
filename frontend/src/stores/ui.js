@@ -10,7 +10,8 @@ export const useUIStore = defineStore('ui', () => {
   const contaModalAberta  = ref(false)
   const authStatus        = ref('')
   const authStatusTipo    = ref('')
-  const preselectedFoodId = ref(null)
+  const preselectedFoodId  = ref(null)
+  const focusBuscaPendente = ref(false)
 
   // ── Theme ────────────────────────────────────────────────────────────────────
   const temaAtual = ref(localStorage.getItem(THEME_KEY) || 'auto')
@@ -50,5 +51,5 @@ export const useUIStore = defineStore('ui', () => {
     authStatusTipo.value = tipo
   }
 
-  return { paginaAtual, toasts, contaModalAberta, authStatus, authStatusTipo, preselectedFoodId, navegarPara, mostrarToast, setAuthStatus, temaAtual, isDarkMode, toggleTema }
+  return { paginaAtual, toasts, contaModalAberta, authStatus, authStatusTipo, preselectedFoodId, focusBuscaPendente, navegarPara, mostrarToast, setAuthStatus, temaAtual, isDarkMode, toggleTema }
 })

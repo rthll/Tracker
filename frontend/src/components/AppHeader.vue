@@ -45,11 +45,11 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useUIStore }     from '../stores/ui.js'
 import { useAuthStore }   from '../stores/auth.js'
 import { useTrackerStore } from '../stores/tracker.js'
-import { dataLocalISO, somarDias } from '../composables/datas.js'
+import { dataLocalISO, isDataISOValida, somarDias } from '../composables/datas.js'
 
 const uiStore      = useUIStore()
 const authStore    = useAuthStore()
@@ -64,7 +64,27 @@ const paginas = [
   { id: 'calculadora', label: 'Calculadora' },
 ]
 
-const hoje = computed(() => dataLocalISO())
+const hoje = ref(dataLocalISO())
+let hojeTimer = null
+
+function atualizarHoje() {
+  const atual = dataLocalISO()
+  if (atual !== hoje.value) hoje.value = atual
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') atualizarHoje()
+}
+
+onMounted(() => {
+  hojeTimer = setInterval(atualizarHoje, 60_000)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
+onUnmounted(() => {
+  if (hojeTimer) clearInterval(hojeTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+})
 
 const nomeUsuario = computed(() => {
   const u = authStore.user
@@ -75,7 +95,7 @@ const nomeUsuario = computed(() => {
 const dataFormatada = computed(() => {
   const data = trackerStore.dataAtual
   if (!data) return 'Hoje'
-  const hj = dataLocalISO()
+  const hj = hoje.value
   const ontem = somarDias(hj, -1)
   if (data === hj) return 'Hoje'
   if (data === ontem) return 'Ontem'
@@ -88,17 +108,25 @@ function navegar(pagina) {
 }
 
 function mudarData(delta) {
-  const input = document.getElementById('dataSelecionada')
-  if (!input) return
-  const base = input.value || trackerStore.dataAtual
+  const base = isDataISOValida(trackerStore.dataAtual) ? trackerStore.dataAtual : hoje.value
   const novaData = somarDias(base, delta)
   if (delta > 0 && novaData > hoje.value) return
-  input.value = novaData
-  input.dispatchEvent(new Event('change'))
+  trackerStore.dataAtual = novaData
 }
 
 function onDateChange(event) {
   const novaData = event.target.value
+  if (!isDataISOValida(novaData)) {
+    trackerStore.dataAtual = hoje.value
+    event.target.value = hoje.value
+    return
+  }
+  if (novaData > hoje.value) {
+    trackerStore.dataAtual = hoje.value
+    event.target.value = hoje.value
+    uiStore.mostrarToast('Não é possível selecionar uma data futura.', 'error')
+    return
+  }
   trackerStore.dataAtual = novaData
 }
 

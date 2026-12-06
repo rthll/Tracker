@@ -33,11 +33,16 @@ export async function getConversationMessages(request, response, next) {
   }
 }
 
+const MAX_MESSAGE_LENGTH = 4000;
+
 export async function postMessage(request, response, next) {
   try {
     const content = String(request.body?.content ?? "").trim();
     if (!content) {
       return response.status(400).json({ error: "Mensagem não pode ser vazia." });
+    }
+    if (content.length > MAX_MESSAGE_LENGTH) {
+      return response.status(400).json({ error: `Mensagem excede o limite de ${MAX_MESSAGE_LENGTH} caracteres.` });
     }
     if (!env.n8nWebhookUrl) {
       return response.status(503).json({ error: "Agente de IA não configurado." });

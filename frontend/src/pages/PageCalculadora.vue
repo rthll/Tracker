@@ -174,7 +174,8 @@ function calcular() {
 function recalcularSeResultado() {
   if (perfil.value.resultado <= 0) return
   const p = form.value
-  if (p.equacao === 'katch' && (p.gorduraCorporal <= 0 || p.gorduraCorporal >= 100)) return
+  if (p.equacao === 'katch' && (p.peso <= 0 || p.gorduraCorporal <= 0 || p.gorduraCorporal >= 100)) return
+  if (p.equacao !== 'katch' && (!p.sexo || p.peso <= 0 || p.altura <= 0 || p.idade <= 0)) return
   calcular()
 }
 

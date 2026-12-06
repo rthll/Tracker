@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const SHELL_CACHE   = `tracker-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `tracker-runtime-${CACHE_VERSION}`;
 
@@ -86,7 +86,7 @@ async function networkFirst(request, cacheName) {
     }
     return response;
   } catch {
-    const cached = await caches.match(request);
+    const cached = (await caches.match(request)) ?? (await caches.match('/'));
     return cached ?? new Response(
       '<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Offline</title>' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"></head>' +

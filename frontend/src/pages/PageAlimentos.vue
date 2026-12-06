@@ -120,7 +120,13 @@ function salvarAlimento() {
     uiStore.mostrarToast('Informe o nome do alimento.', 'error')
     return
   }
-  const dados = { nome: nome.trim(), carboidratos, proteinas, gorduras, calorias }
+  const valores = [carboidratos, proteinas, gorduras, calorias].map(v => (v === '' || v === null || v === undefined ? 0 : Number(v)))
+  if (valores.some(v => !Number.isFinite(v) || v < 0)) {
+    uiStore.mostrarToast('Informe valores nutricionais maiores ou iguais a zero.', 'error')
+    return
+  }
+  const [c, p, g, kcal] = valores
+  const dados = { nome: nome.trim(), carboidratos: c, proteinas: p, gorduras: g, calorias: kcal }
   if (editandoId.value) {
     trackerStore.atualizarAlimento(editandoId.value, dados)
     uiStore.mostrarToast('Alimento atualizado com sucesso.', 'success')

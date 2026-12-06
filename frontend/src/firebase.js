@@ -14,15 +14,17 @@ import { useAuthStore }      from "./stores/auth.js";
 import { useTrackerStore }   from "./stores/tracker.js";
 import { useFoodStore }      from "./stores/food.js";
 import { useUIStore }        from "./stores/ui.js";
+import { useChatStore }      from "./stores/chat.js";
 import { api, setTokenProvider } from "./composables/api.js";
 
 const authStore    = useAuthStore();
 const trackerStore = useTrackerStore();
 const foodStore    = useFoodStore();
 const uiStore      = useUIStore();
+const chatStore    = useChatStore();
 
 window._pinia  = pinia;
-window._stores = { auth: authStore, tracker: trackerStore, food: foodStore, ui: uiStore };
+window._stores = { auth: authStore, tracker: trackerStore, food: foodStore, ui: uiStore, chat: chatStore };
 
 // ─── Firebase ────────────────────────────────────────────────────────────────
 
@@ -67,7 +69,17 @@ window.TrackerAuth = {
 // Load TACO data immediately (before auth resolves)
 foodStore.loadTacoData(window.TACO_ALIMENTOS);
 
+let authEpoch = 0;
+let lastUid   = null;
+
 onAuthStateChanged(auth, async (user) => {
+  const epoch = ++authEpoch;
+  const nextUid = user?.uid ?? null;
+  if (!nextUid || nextUid !== lastUid) {
+    chatStore.resetar();
+  }
+  lastUid = nextUid;
+
   authStore.user    = user;
   authStore.isReady = true;
 
@@ -80,13 +92,23 @@ onAuthStateChanged(auth, async (user) => {
 
   try {
     const dadosRemotos = await api.getTrackerState();
+    if (epoch !== authEpoch) return;
     trackerStore.init(dadosRemotos, user.uid);
   } catch (e) {
+    if (epoch !== authEpoch) return;
     console.warn("Could not load remote data, falling back to local:", e);
     trackerStore.init(null, user.uid);
   }
 
-  uiStore.setAuthStatus("");
+  if (epoch === authEpoch) {
+    uiStore.setAuthStatus("");
+  }
+});
+
+window.addEventListener("online", () => {
+  if (authStore.isLoggedIn) {
+    trackerStore.sincronizarPendentes();
+  }
 });
 
 window.TrackerFirebaseReady = persistenceReady;

@@ -193,7 +193,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
-import { useTrackerStore } from '../stores/tracker.js'
+import { useTrackerStore, calcularAderenciaPercentual } from '../stores/tracker.js'
 import { useFoodStore } from '../stores/food.js'
 import { useUIStore } from '../stores/ui.js'
 import { useFoodSearch } from '../composables/useFoodSearch.js'
@@ -214,15 +214,17 @@ const quantidade          = ref(0)
 const searchWrapperRef    = ref(null)
 const qtdRef              = ref(null)
 
-// Init meal select default
+// Init and revalidate meal select default when tiposRefeicao changes
 watch(() => trackerStore.tiposRefeicao, (tipos) => {
-  if (tipos.length && !refeicaoSelecionada.value) {
+  if (!tipos.length) {
+    refeicaoSelecionada.value = ''
+  } else if (!tipos.some(t => t.id === refeicaoSelecionada.value)) {
     refeicaoSelecionada.value = tipos[0].id
   }
 }, { immediate: true })
 
-// Watch preselectedFoodId from uiStore
-watch(() => uiStore.preselectedFoodId, async (id) => {
+// Watch preselectedFoodId from uiStore (also applied on mount for cross-page navigation)
+async function aplicarPreselecao(id = uiStore.preselectedFoodId) {
   if (!id) return
   const alimento = foodStore.getAlimentoPorId(id)
   if (alimento) {
@@ -231,6 +233,10 @@ watch(() => uiStore.preselectedFoodId, async (id) => {
     await nextTick()
     if (qtdRef.value) qtdRef.value.focus()
   }
+}
+
+watch(() => uiStore.preselectedFoodId, (id) => {
+  aplicarPreselecao(id)
 })
 
 // Fechar ao clicar fora fica a cargo do próprio FoodSearchDropdown
@@ -238,7 +244,25 @@ watch(() => uiStore.preselectedFoodId, async (id) => {
 const ringAnimReady  = ref(false)
 const animatedTotais = ref({ carboidratos: 0, proteinas: 0, gorduras: 0, calorias: 0 })
 
+function focarBuscaSePendente() {
+  if (!uiStore.focusBuscaPendente) return
+  uiStore.focusBuscaPendente = false
+  nextTick(() => {
+    const campo = document.getElementById('buscaAlimento')
+    if (campo) {
+      campo.focus()
+      campo.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  })
+}
+
+watch(() => uiStore.focusBuscaPendente, (pendente) => {
+  if (pendente) focarBuscaSePendente()
+})
+
 onMounted(() => {
+  aplicarPreselecao()
+  focarBuscaSePendente()
   nextTick(() => {
     animatedTotais.value = { ...totais.value }
     ringAnimReady.value = true
@@ -256,16 +280,15 @@ const isFavorito = computed(() => {
   return id ? foodStore.favoritos.includes(id) : false
 })
 
-const totais = computed(() => {
-  const dia = trackerStore.refeicoesPorData[trackerStore.dataAtual] || {}
-  return Object.values(dia).flat().reduce((acc, item) => {
+const totais = computed(() =>
+  trackerStore.getItensDoDia(trackerStore.dataAtual).reduce((acc, item) => {
     acc.carboidratos += Number(item.carboidratos) || 0
     acc.proteinas    += Number(item.proteinas)    || 0
     acc.gorduras     += Number(item.gorduras)     || 0
     acc.calorias     += Number(item.calorias)     || 0
     return acc
   }, { carboidratos: 0, proteinas: 0, gorduras: 0, calorias: 0 })
-})
+)
 
 watch(totais, (v) => { animatedTotais.value = { ...v } })
 
@@ -318,7 +341,7 @@ const textoCaloriasRestantes = computed(() => {
 const aderenciaTexto = computed(() => {
   const pcts = chartItems
     .filter(m => metasDiarias.value[m.chave] > 0)
-    .map(m => Math.min((totais.value[m.chave] / metasDiarias.value[m.chave]) * 100, 100))
+    .map(m => calcularAderenciaPercentual((totais.value[m.chave] / metasDiarias.value[m.chave]) * 100))
   if (!pcts.length) return 'Metas não definidas'
   return `${fmt(pcts.reduce((a, b) => a + b, 0) / pcts.length)}% de aderência média`
 })
@@ -351,7 +374,11 @@ function adicionarRefeicao() {
   if (!refeicaoSelecionada.value) { uiStore.mostrarToast('Selecione uma refeição.', 'error'); return }
 
   const item = trackerStore.criarItemRefeicao(alimento, quantidade.value)
-  trackerStore.adicionarRefeicao(trackerStore.dataAtual, refeicaoSelecionada.value, item)
+  const salvo = trackerStore.adicionarRefeicao(trackerStore.dataAtual, refeicaoSelecionada.value, item)
+  if (!salvo) {
+    uiStore.mostrarToast('Selecione uma data válida antes de adicionar.', 'error')
+    return
+  }
   trackerStore.registrarHistoricoAlimento(alimento.id)
 
   uiStore.mostrarToast(`${alimento.nome} adicionado.`, 'success')

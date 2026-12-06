@@ -23,6 +23,9 @@
         class="food-search-panel food-search-panel--floating"
         :style="floatingStyles"
       >
+        <div v-if="!foodSearch.resultados.value.length" class="food-search-empty">
+          Nenhum alimento encontrado.
+        </div>
         <div
           v-for="(alimento, i) in foodSearch.resultados.value"
           :key="alimento.id"
@@ -126,13 +129,36 @@ function escapeHtml(text) {
     .replace(/"/g, '&quot;')
 }
 
+function stripAccents(text) {
+  return String(text ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR')
+}
+
 function highlightText(text, termo) {
   const nome = String(text ?? '')
-  if (!termo) return escapeHtml(nome)
-  const idx = nome.toLowerCase().indexOf(termo.toLowerCase())
+  const q = stripAccents(String(termo ?? '').trim())
+  if (!q) return escapeHtml(nome)
+
+  let norm = ''
+  const map = []
+  for (let i = 0; i < nome.length; i++) {
+    const piece = stripAccents(nome[i])
+    for (let j = 0; j < piece.length; j++) {
+      norm += piece[j]
+      map.push(i)
+    }
+  }
+
+  const idx = norm.indexOf(q)
   if (idx === -1) return escapeHtml(nome)
-  return escapeHtml(nome.slice(0, idx))
-    + '<mark>' + escapeHtml(nome.slice(idx, idx + termo.length)) + '</mark>'
-    + escapeHtml(nome.slice(idx + termo.length))
+  const start = map[idx]
+  let end = map[idx + q.length - 1] + 1
+  while (end < nome.length && /[\u0300-\u036f]/.test(nome[end])) end++
+
+  return escapeHtml(nome.slice(0, start))
+    + '<mark>' + escapeHtml(nome.slice(start, end)) + '</mark>'
+    + escapeHtml(nome.slice(end))
 }
 </script>

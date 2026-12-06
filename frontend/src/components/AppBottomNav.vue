@@ -70,10 +70,12 @@ function navegar(pagina) {
 }
 
 function onFab() {
-  if (paginaAtual.value !== 'dashboard') navegar('dashboard')
-  setTimeout(() => {
+  if (paginaAtual.value === 'dashboard') {
     const campo = document.getElementById('buscaAlimento')
     if (campo) { campo.focus(); campo.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
-  }, 50)
+    return
+  }
+  uiStore.focusBuscaPendente = true
+  navegar('dashboard')
 }
 </script>

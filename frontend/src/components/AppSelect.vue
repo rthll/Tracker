@@ -59,9 +59,8 @@ const containerRef = ref(null)
 const triggerRef   = ref(null)
 const dropdownRef  = ref(null)
 
-const { floatingStyles } = useFloating(triggerRef, dropdownRef, {
+const { floatingStyles, update } = useFloating(triggerRef, dropdownRef, {
   placement: 'bottom-start',
-  whileElementsMounted: autoUpdate,
   transform: false, // use top/left instead of CSS transform — avoids conflict with Motion y animation
   middleware: [
     offset(4),
@@ -74,33 +73,73 @@ const { floatingStyles } = useFloating(triggerRef, dropdownRef, {
   ],
 })
 
+let cleanupAutoUpdate = null
+let activeAnim = null
+let animSeq = 0
+let isClosing = false
+
+function stopAutoUpdate() {
+  if (cleanupAutoUpdate) {
+    cleanupAutoUpdate()
+    cleanupAutoUpdate = null
+  }
+}
+
 const selectedLabel = computed(() => {
   const opt = props.options.find(o => o.value === props.modelValue)
   return opt ? opt.label : ''
 })
 
-watch(open, async (val) => {
+async function runOpenAnimation() {
+  const seq = ++animSeq
+  isClosing = false
+  activeAnim?.cancel()
   await nextTick() // wait for v-show to remove display:none before animating
+  if (seq !== animSeq || !open.value) return
   const el = dropdownRef.value
-  if (!el) return
-  if (val) {
-    const idx = props.options.findIndex(o => o.value === props.modelValue)
-    focusedIndex.value = idx >= 0 ? idx : 0
-    animate(el, { opacity: [0, 1], y: [-6, 0] }, { duration: 0.18 })
+  const refEl = triggerRef.value
+  if (!el || !refEl) return
+  stopAutoUpdate()
+  cleanupAutoUpdate = autoUpdate(refEl, el, update)
+  const idx = props.options.findIndex(o => o.value === props.modelValue)
+  focusedIndex.value = idx >= 0 ? idx : 0
+  activeAnim = animate(el, { opacity: [0, 1], y: [-6, 0] }, { duration: 0.18 })
+}
+
+watch(open, (val) => {
+  if (!val) {
+    isClosing = false
+    stopAutoUpdate()
+    return
   }
+  runOpenAnimation()
 })
 
 function toggleOpen() {
   if (props.disabled) return
-  open.value ? closeDropdown() : (open.value = true)
+  if (open.value && !isClosing) {
+    closeDropdown()
+  } else if (open.value && isClosing) {
+    runOpenAnimation()
+  } else {
+    open.value = true
+  }
 }
 
 function closeDropdown() {
+  if (!open.value || isClosing) return
+  const seq = ++animSeq
+  isClosing = true
+  activeAnim?.cancel()
   const el = dropdownRef.value
-  if (!el) { open.value = false; return }
-  animate(el, { opacity: [1, 0], y: [0, -4] }, { duration: 0.12 }).then(() => {
-    open.value = false
-  })
+  if (!el) { isClosing = false; open.value = false; return }
+  activeAnim = animate(el, { opacity: [1, 0], y: [0, -4] }, { duration: 0.12 })
+  activeAnim.then(() => {
+    if (seq === animSeq) {
+      isClosing = false
+      open.value = false
+    }
+  }).catch(() => {})
 }
 
 function select(opt) {
@@ -137,5 +176,9 @@ function onDocClick(e) {
 }
 
 onMounted(()  => document.addEventListener('mousedown', onDocClick))
-onUnmounted(() => document.removeEventListener('mousedown', onDocClick))
+onUnmounted(() => {
+  document.removeEventListener('mousedown', onDocClick)
+  stopAutoUpdate()
+  activeAnim?.cancel()
+})
 </script>

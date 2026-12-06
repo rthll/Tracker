@@ -1,4 +1,5 @@
 <template>
+  <Teleport to="body">
   <div class="conta-modal-overlay" id="contaModalOverlay" :hidden="!uiStore.contaModalAberta" @click.self="fechar">
     <div class="conta-modal" role="dialog" aria-modal="true" aria-labelledby="contaModalTitulo" tabindex="-1">
       <div class="conta-modal-header">
@@ -35,16 +36,19 @@
       </div>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useUIStore } from '../stores/ui.js'
 import { useAuthStore } from '../stores/auth.js'
+import { useTrackerStore } from '../stores/tracker.js'
 import { api } from '../composables/api.js'
 
-const uiStore   = useUIStore()
-const authStore = useAuthStore()
+const uiStore      = useUIStore()
+const authStore    = useAuthStore()
+const trackerStore = useTrackerStore()
 
 const confirmandoExclusao = ref(false)
 const contaStatus         = ref('')
@@ -79,15 +83,24 @@ async function confirmarExclusao() {
     // Reautentica para renovar o auth_time do token — o backend exige login recente
     contaStatus.value = 'Confirmando identidade...'
     await window.TrackerAuth.login(userEmail.value, senhaConfirmacao.value)
-  } catch {
-    contaStatus.value = 'Senha incorreta.'
+  } catch (err) {
+    const mapa = {
+      'auth/wrong-password':         'Senha incorreta.',
+      'auth/invalid-credential':     'Senha incorreta.',
+      'auth/too-many-requests':      'Muitas tentativas. Aguarde alguns minutos.',
+      'auth/network-request-failed': 'Erro de conexão. Verifique sua internet.',
+      'auth/user-disabled':          'Esta conta foi desativada.',
+    }
+    contaStatus.value = mapa[err?.code] || 'Não foi possível confirmar sua identidade.'
     contaStatusTipo.value = 'error'
     excluindo.value = false
     return
   }
   try {
     contaStatus.value = 'Excluindo conta...'
+    const uid = authStore.uid
     await api.deleteAccount()
+    if (uid) trackerStore.limparStorageUsuario(uid)
     await window.TrackerAuth.logout()
     fechar()
   } catch (err) {

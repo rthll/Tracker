@@ -3,11 +3,16 @@
     <div class="ambient-shape ambient-shape-left" aria-hidden="true"></div>
     <div class="ambient-shape ambient-shape-right" aria-hidden="true"></div>
 
+    <!-- Loading session -->
+    <div v-if="!authStore.isReady" class="auth-loading" role="status" aria-live="polite">
+      Verificando sessão…
+    </div>
+
     <!-- Auth gate -->
-    <AuthModal v-if="!authStore.isLoggedIn" />
+    <AuthModal v-else-if="!authStore.isLoggedIn" />
 
     <!-- App shell -->
-    <section class="app-card" v-show="authStore.isLoggedIn" id="appShell">
+    <section class="app-card" v-show="authStore.isReady && authStore.isLoggedIn" id="appShell">
       <AppHeader />
       <AppBottomNav />
 
@@ -30,7 +35,7 @@
 </template>
 
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuthStore }   from './stores/auth.js'
 import { useUIStore }     from './stores/ui.js'
 import AuthModal     from './components/AuthModal.vue'
@@ -51,6 +56,7 @@ const authStore = useAuthStore()
 const uiStore   = useUIStore()
 
 const paginaAtual = computed(() => uiStore.paginaAtual)
+const paginasValidas = ['dashboard', 'refeicoes', 'alimentos', 'metas', 'relatorios', 'calculadora']
 
 const pageComponents = {
   dashboard:   PageDashboard,
@@ -61,12 +67,39 @@ const pageComponents = {
   calculadora: PageCalculadora,
 }
 
-// Detect page from URL hash on load
+function sincronizarPaginaComHash() {
+  const hash = window.location.hash.replace('#', '')
+  if (paginasValidas.includes(hash) && uiStore.paginaAtual !== hash) {
+    uiStore.paginaAtual = hash
+  } else if (!hash && uiStore.paginaAtual !== 'dashboard') {
+    uiStore.paginaAtual = 'dashboard'
+  }
+}
+
+function processarAtalhoUrl() {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('acao') !== 'adicionar') return false
+  uiStore.focusBuscaPendente = true
+  uiStore.navegarPara('dashboard')
+  params.delete('acao')
+  const qs = params.toString()
+  const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash
+  window.history.replaceState(null, '', cleanUrl)
+  return true
+}
+
+function onHashChange() {
+  if (authStore.isLoggedIn) sincronizarPaginaComHash()
+}
+
+onMounted(() => window.addEventListener('hashchange', onHashChange))
+onUnmounted(() => window.removeEventListener('hashchange', onHashChange))
+
+// Detect shortcut or page from URL hash on load/login
 watch(() => authStore.isLoggedIn, (loggedIn) => {
-  if (loggedIn) {
-    const hash = window.location.hash.replace('#', '')
-    const validas = ['dashboard','refeicoes','alimentos','metas','relatorios','calculadora']
-    if (validas.includes(hash)) uiStore.paginaAtual = hash
+  if (!loggedIn) return
+  if (!processarAtalhoUrl()) {
+    sincronizarPaginaComHash()
   }
 }, { immediate: true })
 </script>

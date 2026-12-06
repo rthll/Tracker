@@ -49,7 +49,7 @@ export function createApp() {
     console.error(error);
     const statusCode = error.statusCode || 500;
     response.status(statusCode).json({
-      error: statusCode >= 400 && statusCode < 500
+      error: (statusCode >= 400 && statusCode < 500) || error.expose
         ? error.message
         : "Erro interno do servidor."
     });

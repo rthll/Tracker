@@ -33,12 +33,15 @@ export const api = {
   saveTrackerState: (data) =>
     req('/tracker/state', { method: 'PUT', body: JSON.stringify(data) }),
   applyTrackerChange: (change, fullData) =>
-    req('/tracker/change', { method: 'PATCH', body: JSON.stringify({ change, fullData }) }),
+    req('/tracker/change', {
+      method: 'PATCH',
+      body: JSON.stringify(fullData != null ? { change, fullData } : { change }),
+    }),
   deleteAccount: () => req('/auth/account', { method: 'DELETE' }),
 
   getChatConversations: () => req('/chat/conversations'),
   createChatConversation: () => req('/chat/conversations', { method: 'POST' }),
-  getChatMessages: (id) => req(`/chat/conversations/${id}/messages`),
+  getChatMessages: (id) => req(`/chat/conversations/${encodeURIComponent(id)}/messages`),
   sendChatMessage: (id, content) =>
-    req(`/chat/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ content }) }),
+    req(`/chat/conversations/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ content }) }),
 }
